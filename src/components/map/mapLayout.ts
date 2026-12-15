@@ -55,7 +55,7 @@ export const SLOTS: Record<Exclude<MapSlot, 'ambient'>, SlotGeometry> = {
   'north-walkway': {
     path: 'M1300 466 L1180 462 Q1060 452 960 424 Q880 400 790 386',
     node: [1170, 461],
-    label: [1290, 400],
+    label: [1080, 358],
     labelAlign: 'center',
     stack: [0, -26, 210, 0],
     forward: ['west', 'south', 'in'],
@@ -73,7 +73,7 @@ export const SLOTS: Record<Exclude<MapSlot, 'ambient'>, SlotGeometry> = {
   'south-walkway': {
     path: 'M640 1168 L1000 1168 Q1150 1168 1300 1168 L1680 1168',
     node: [900, 1168],
-    label: [1240, 1112],
+    label: [960, 1112],
     labelAlign: 'center',
     stack: [0, 0, -230, 0],
     forward: ['east'],
@@ -91,7 +91,7 @@ export const SLOTS: Record<Exclude<MapSlot, 'ambient'>, SlotGeometry> = {
   'east-street': {
     path: 'M1850 1150 L1850 840 L1850 500',
     node: [1850, 840],
-    label: [1810, 950],
+    label: [1835, 845],
     labelAlign: 'right',
     stack: [-24, 0, 0, -62],
     forward: ['north'],

@@ -28,7 +28,7 @@ const EXPLAIN = [
   },
 ]
 
-export default function DataSourcesView() {
+export default function DataSourcesView({ onReloaded }: { onReloaded?: () => void }) {
   const [sensors, setSensors] = useState<SensorsResponse | null>(null)
   const [dash, setDash] = useState<DashboardResponse | null>(null)
   const [open, setOpen] = useState<string | null>(null)
@@ -38,7 +38,7 @@ export default function DataSourcesView() {
 
   const load = () => {
     api.sensors().then(setSensors)
-    api.dashboardAt('16:15').then(setDash)
+    api.dashboardDefault().then(setDash)
   }
   useEffect(load, [])
 
@@ -47,7 +47,8 @@ export default function DataSourcesView() {
     try {
       await api.reloadSensors()
       load()
-      setToast('Sensor CSVs re-scanned.')
+      onReloaded?.()
+      setToast(mode === 'mock' ? 'Backend offline — showing bundled demo data.' : 'Sensor CSVs re-scanned.')
     } catch {
       setToast('Reload failed.')
     } finally {

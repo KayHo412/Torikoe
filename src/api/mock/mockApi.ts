@@ -3,6 +3,7 @@ import type {
   DashboardResponse,
   SandboxPreset,
   SensorsResponse,
+  SeriesResponse,
   SimulateRequest,
   SimulateResponse,
   TimelineResponse,
@@ -148,9 +149,28 @@ function sensors(): SensorsResponse {
   }
 }
 
+function series(): SeriesResponse {
+  return {
+    sourceLabel: 'Reality Twin CSV replay · demo export',
+    slots: TIMESTAMPS.map((timestamp, index) => ({
+      index,
+      timestamp,
+      bucketIso: `${DEMO_DATE}T${timestamp}:00+02:00`,
+    })),
+    areas: DEMO_AREAS.map((a) => ({
+      id: a.id,
+      name: a.name,
+      mapSlot: a.mapSlot,
+      counts: a.counts,
+    })),
+  }
+}
+
 export const mockApi = {
   timeline: () => delay(timeline()),
+  series: () => delay(series()),
   dashboard: (index: number) => delay(evaluate(Math.max(0, Math.min(TIMESTAMPS.length - 1, index)), { alertState })),
+  dashboardDefault: () => delay(evaluate(indexOf('16:15'), { alertState })),
   dashboardAt: (at: string) => delay(evaluate(indexOf(at), { alertState })),
   alertAction: (areaId: string, action: AlertAction, at: string) => {
     const key = `${at}|${areaId}`

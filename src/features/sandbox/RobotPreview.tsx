@@ -15,7 +15,7 @@ export default function RobotPreview({ plan, baseTimestamp }: { plan: RobotPlan;
     <section className="flex flex-col rounded-xl border border-line bg-surface p-4 shadow-card">
       <div className="mb-2 flex items-center gap-2">
         <Bot size={15} className="text-sim" />
-        <h2 className="font-display text-[14px] font-semibold">Physical AI preview · Puhdas-01</h2>
+        <h2 className="font-display text-[14px] font-semibold">Future physical AI preview · Puhdas-01</h2>
         <span className="ml-auto">
           <SourceTag source="simulated" />
         </span>
@@ -33,7 +33,7 @@ export default function RobotPreview({ plan, baseTimestamp }: { plan: RobotPlan;
       <div className="mt-3 h-[112px]">
         <CommandFeed plan={plan} baseTimestamp={baseTimestamp} />
       </div>
-      <p className="mt-1.5 text-[10.5px] text-faint">Simulated decision. No hardware is controlled.</p>
+      <p className="mt-1.5 text-[10.5px] text-faint">Optional concept preview of a downstream unit. Torikoe is staff decision-support; no hardware is controlled.</p>
     </section>
   )
 }

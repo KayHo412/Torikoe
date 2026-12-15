@@ -10,8 +10,8 @@ import AlertsPanel from './AlertsPanel'
 import ActivityChart from './ActivityChart'
 import { formatDate, isCorridor } from '../../lib/format'
 
-export default function TodayView() {
-  const { timeline, index, setIndex, current, loading, error, cache, version, alertAction } = useTodayData()
+export default function TodayView({ reloadKey = 0 }: { reloadKey?: number }) {
+  const { timeline, series, index, setIndex, current, loading, error, cache, version, alertAction } = useTodayData(reloadKey)
   const [focus, setFocus] = useState<string | null>(null)
   const [hover, setHover] = useState<string | null>(null)
 
@@ -20,7 +20,15 @@ export default function TodayView() {
 
   // Daily max per corridor (+30 % headroom) → relative flow level; only unusual peaks reach red.
   const maxRef: Record<string, number> = {}
-  for (const d of cache.values()) for (const a of d.areas.filter(isCorridor)) maxRef[a.id] = Math.max(maxRef[a.id] ?? 0, a.latestCount * 1.3)
+  if (series) {
+    for (const a of series.areas) {
+      for (const c of a.counts) {
+        if (c !== null) maxRef[a.id] = Math.max(maxRef[a.id] ?? 0, c * 1.3)
+      }
+    }
+  } else {
+    for (const d of cache.values()) for (const a of d.areas.filter(isCorridor)) maxRef[a.id] = Math.max(maxRef[a.id] ?? 0, a.latestCount * 1.3)
+  }
   const prevTotal = index > 0 ? timeline.slots[index - 1]?.totalPeoplePer15Min : undefined
   const date = formatDate(timeline.slots[index]?.bucketIso)
   const openCount = current.alerts.filter((a) => !a.resolved).length
@@ -71,7 +79,7 @@ export default function TodayView() {
         </section>
       </div>
 
-      <ActivityChart timeline={timeline} cache={cache} version={version} current={current} onSelect={setIndex} />
+      <ActivityChart timeline={timeline} series={series} cache={cache} version={version} current={current} onSelect={setIndex} />
       <p className="text-[10.5px] text-faint">Readings are sensor counts per corridor per 15 minutes, not unique visitors. Rule: {current.rule}</p>
     </div>
   )

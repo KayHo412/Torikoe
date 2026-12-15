@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { Info, ShieldCheck } from 'lucide-react'
+import { Bot, Eye, EyeOff, Info, ShieldCheck } from 'lucide-react'
 import { api } from '../../api/client'
 import type { AreaOverride, DashboardResponse, SandboxPreset, SimulateResponse, TimelineResponse, WeatherOverride } from '../../api/types'
 import { SEVERITY_RANK, isCorridor } from '../../lib/format'
@@ -15,7 +15,7 @@ import ProjectionChart from './ProjectionChart'
 import RobotPreview from './RobotPreview'
 import { planRobot } from './robotLogic'
 
-export default function SandboxView() {
+export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
   const [presets, setPresets] = useState<SandboxPreset[]>([])
   const [timeline, setTimeline] = useState<TimelineResponse | null>(null)
   const [presetId, setPresetId] = useState<string | null>(null)
@@ -24,6 +24,7 @@ export default function SandboxView() {
   const [areaOverrides, setAreaOverrides] = useState<Record<string, AreaOverride>>({})
   const [weatherOverrides, setWeatherOverrides] = useState<WeatherOverride>({})
   const [focused, setFocused] = useState<string | null>(null)
+  const [showRobot, setShowRobot] = useState(true)
   const [baseline, setBaseline] = useState<DashboardResponse | null>(null)
   const [sim, setSim] = useState<SimulateResponse | null>(null)
   const [pending, setPending] = useState(false)
@@ -33,7 +34,7 @@ export default function SandboxView() {
   const applyPreset = useCallback((p: SandboxPreset, fallbackBase?: string) => {
     setPresetId(p.id)
     setModified(false)
-    setBase((b) => p.baseTimestamp ?? b ?? fallbackBase ?? '16:15')
+    setBase((b) => p.baseTimestamp ?? b ?? fallbackBase ?? '')
     setAreaOverrides(p.areaOverrides ?? {})
     setWeatherOverrides(p.weatherOverrides ?? {})
     const first = Object.keys(p.areaOverrides ?? {})[0]
@@ -41,13 +42,14 @@ export default function SandboxView() {
   }, [])
 
   useEffect(() => {
+    baselineCache.current.clear()
     Promise.all([api.presets(), api.timeline()]).then(([pr, tl]) => {
       setPresets(pr.presets)
       setTimeline(tl)
       if (pr.presets[0]) applyPreset(pr.presets[0], tl.defaultTimestamp)
       else setBase(tl.defaultTimestamp)
     })
-  }, [applyPreset])
+  }, [applyPreset, reloadKey])
 
   useEffect(() => {
     if (!base) return
@@ -142,9 +144,21 @@ export default function SandboxView() {
             <ComparisonStrip c={sim.baselineComparison} />
           </div>
           <section className="rounded-xl border border-sim/20 bg-surface p-2.5 shadow-card">
-            <div className="flex items-center gap-2 px-1.5 pb-2">
+            <div className="flex flex-wrap items-center gap-2 px-1.5 pb-2">
               <h2 className="font-display text-[14px] font-semibold">Simulated Keskustori</h2>
               <SourceTag source="simulated" />
+              <button
+                type="button"
+                onClick={() => setShowRobot((v) => !v)}
+                aria-pressed={showRobot}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                  showRobot ? 'border-sim/40 bg-sim-soft text-sim-ink' : 'border-line bg-white text-muted hover:text-ink'
+                }`}
+              >
+                <Bot size={12} />
+                {showRobot ? <Eye size={11} /> : <EyeOff size={11} />}
+                {showRobot ? 'Robot preview: On' : 'Robot preview: Off'}
+              </button>
               <span className="ml-auto text-[11px] text-faint">Base: real readings at {base} EET</span>
             </div>
             <div className="overflow-hidden rounded-lg border border-sim/20 bg-[#f7f8fc]">
@@ -156,12 +170,12 @@ export default function SandboxView() {
                 baselineAreas={baseline.areas}
                 focusedAreaId={focused}
                 onFocusArea={(id) => id && setFocused(id)}
-                robot={{ decision: plan.decision }}
+                robot={showRobot ? { decision: plan.decision } : undefined}
                 maxRef={Object.fromEntries(baseline.areas.map((a) => [a.id, Math.max(40, ...a.readings) * 1.3]))}
               />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 px-1.5 pt-2">
-              <MapLegend sim />
+              <MapLegend sim showRobot={showRobot} />
               <span className="flex items-center gap-1 text-[10.5px] text-faint">
                 <Info size={11} /> Illustrative schematic. Not a navigational or safety map.
               </span>
@@ -205,9 +219,9 @@ export default function SandboxView() {
         </section>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_420px]">
+      <div className={`grid grid-cols-1 gap-3 ${showRobot ? 'xl:grid-cols-[minmax(0,1fr)_420px]' : ''}`}>
         <ProjectionChart areas={sim.areas} timestamps={sim.timestamps} />
-        <RobotPreview plan={plan} baseTimestamp={base} />
+        {showRobot && <RobotPreview plan={plan} baseTimestamp={base} />}
       </div>
     </div>
   )

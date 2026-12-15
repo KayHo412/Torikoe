@@ -77,6 +77,36 @@ export interface LoadedSensorSummary {
   registered: boolean;
 }
 
+export interface LoadedFileGap {
+  sensorId?: string;
+  from: string;
+  to: string;
+}
+
+export interface LoadedFileSummary {
+  fileName: string;
+  sensorIds: string[];
+  rowCount: number;
+  firstTimestamp?: string;
+  lastTimestamp?: string;
+  gaps: LoadedFileGap[];
+}
+
+export interface FullDaySeriesResponse {
+  sourceLabel: string;
+  slots: Array<{
+    index: number;
+    timestamp: string;
+    bucketIso: string;
+  }>;
+  areas: Array<{
+    id: string;
+    name: string;
+    mapSlot: MapSlot;
+    counts: Array<number | null>;
+  }>;
+}
+
 export interface ReplaySlotSummary {
   index: number;
   timestamp: string;

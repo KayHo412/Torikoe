@@ -411,7 +411,7 @@ export default function KeskustoriMap({
       )}
 
       {robot && (
-        <div className="absolute z-10 flex items-center gap-1.5 rounded-lg bg-sim px-2 py-1 text-[11px] font-semibold text-white shadow-card" style={{ ...toPct(1400, 600) }}>
+        <div className="absolute z-10 flex items-center gap-1.5 rounded-lg bg-sim px-2 py-1 text-[11px] font-semibold text-white shadow-card" style={{ ...toPct(1345, 566) }}>
           <Bot size={13} /> Puhdas-01 · {robot.decision}
         </div>
       )}
@@ -459,7 +459,7 @@ function rank(a: OperationalAlert) {
   return a.severity === 'high' ? 0 : a.severity === 'medium' ? 1 : 2
 }
 
-export function MapLegend({ sim = false }: { sim?: boolean }) {
+export function MapLegend({ sim = false, showRobot = true }: { sim?: boolean; showRobot?: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] text-muted">
       <span className="flex items-center gap-1.5">
@@ -485,9 +485,11 @@ export function MapLegend({ sim = false }: { sim?: boolean }) {
           <span className="flex items-center gap-1.5">
             <span className="h-0 w-4 border-t-2 border-dotted border-sim" /> Real baseline
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-0 w-4 border-t-2 border-dashed border-sim" /> Robot route
-          </span>
+          {showRobot && (
+            <span className="flex items-center gap-1.5">
+              <span className="h-0 w-4 border-t-2 border-dashed border-sim" /> Robot route (preview)
+            </span>
+          )}
         </>
       )}
     </div>

@@ -3,6 +3,7 @@ import type {
   DashboardResponse,
   SandboxPreset,
   SensorsResponse,
+  SeriesResponse,
   SimulateRequest,
   SimulateResponse,
   TimelineResponse,
@@ -51,7 +52,7 @@ function startRetry() {
   if (retryTimer) return
   retryTimer = setInterval(async () => {
     try {
-      await liveFetch('/timeline')
+      await liveFetch('/health')
       setMode('live')
       lastLiveAt = new Date().toISOString()
       if (retryTimer) clearInterval(retryTimer)
@@ -85,7 +86,9 @@ const json = (body: unknown): RequestInit => ({
 
 export const api = {
   timeline: () => call<TimelineResponse>('/timeline', () => mockApi.timeline()),
+  series: () => call<SeriesResponse>('/series', () => mockApi.series()),
   dashboard: (index: number) => call<DashboardResponse>(`/dashboard?index=${index}`, () => mockApi.dashboard(index)),
+  dashboardDefault: () => call<DashboardResponse>('/dashboard', () => mockApi.dashboardDefault()),
   dashboardAt: (at: string) =>
     call<DashboardResponse>(`/dashboard?at=${encodeURIComponent(at)}`, () => mockApi.dashboardAt(at)),
   alertAction: (areaId: string, action: AlertAction, at: string) =>

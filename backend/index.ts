@@ -82,9 +82,50 @@ function createApi() {
     };
   }
 
+  app.get('/api/health', (_request, response) => {
+    const csvActive = csvSource.hasPedestrianData();
+    response.json({
+      ok: true,
+      mode: csvActive ? 'csv' : 'simulated',
+      loadedFiles: csvSource.getLoadedFiles().length,
+      availableSlots: csvSource.getAvailableTimestamps().length,
+    });
+  });
+
   app.get('/api/dashboard', (request, response) => {
     const opts = parseReplayQuery(request.query as Record<string, unknown>);
     response.json(buildDashboard(opts));
+  });
+
+  app.get('/api/series', (_request, response) => {
+    if (!csvSource.hasPedestrianData()) {
+      const readings = simulatedSource.getReadings();
+      const timestamps = Array.from(new Set(readings.map((r) => r.timestamp)));
+      const byArea = new Map<string, { id: string; name: string; mapSlot: string; counts: Map<string, number> }>();
+      for (const r of readings) {
+        const entry = byArea.get(r.areaId) ?? {
+          id: r.areaId,
+          name: r.areaName,
+          mapSlot: r.mapSlot ?? 'center-plaza',
+          counts: new Map<string, number>(),
+        };
+        entry.counts.set(r.timestamp, r.peoplePer15Min);
+        byArea.set(r.areaId, entry);
+      }
+      response.json({
+        sourceLabel: simulatedSource.label,
+        slots: timestamps.map((timestamp, index) => ({ index, timestamp, bucketIso: timestamp })),
+        areas: Array.from(byArea.values()).map((a) => ({
+          id: a.id,
+          name: a.name,
+          mapSlot: a.mapSlot,
+          counts: timestamps.map((t) => a.counts.get(t) ?? null),
+        })),
+      });
+      return;
+    }
+
+    response.json(csvSource.getFullDaySeries());
   });
 
   app.get('/api/timeline', (_request, response) => {
@@ -92,6 +133,7 @@ function createApi() {
       response.json({
         sourceLabel: simulatedSource.label,
         defaultTimestamp: '10:30',
+        surgeTimestamps: [],
         slots: [],
       });
       return;
@@ -109,16 +151,36 @@ function createApi() {
         bucketIso: bucket.bucketIso,
         totalPeoplePer15Min: evaluated.latestTotal,
         risingAreaIds: evaluated.areas.filter((a) => a.rising).map((a) => a.id),
-        alertCount: evaluated.alerts.length,
+        alertCount: evaluated.alerts.filter((a) => !a.resolved).length,
         temperatureC: weather?.temperatureC ?? null,
         windSpeedMs: weather?.windSpeedMs ?? null,
       };
     });
 
+    // Keep only the first slot of each contiguous rising run, capped to 6 (always preserving defaultTimestamp if surging)
+    const defaultTimestamp = csvSource.getDefaultTimestamp();
+    const runStarts: ReplaySlotSummary[] = [];
+    for (let i = 0; i < slots.length; i += 1) {
+      if (slots[i].alertCount > 0 && (i === 0 || slots[i - 1].alertCount === 0)) {
+        runStarts.push(slots[i]);
+      }
+    }
+    let surgeTimestamps = runStarts
+      .slice()
+      .sort((a, b) => b.totalPeoplePer15Min - a.totalPeoplePer15Min)
+      .slice(0, 6)
+      .sort((a, b) => a.index - b.index)
+      .map((s) => s.timestamp);
+
+    const defaultSlot = slots.find((s) => s.timestamp === defaultTimestamp);
+    if (defaultSlot && defaultSlot.alertCount > 0 && !surgeTimestamps.includes(defaultTimestamp)) {
+      surgeTimestamps = [...surgeTimestamps.slice(0, 5), defaultTimestamp].sort((a, b) => a.localeCompare(b));
+    }
+
     response.json({
       sourceLabel: csvSource.label,
-      defaultTimestamp: csvSource.getDefaultTimestamp(),
-      surgeTimestamps: slots.filter((s) => s.alertCount > 0).map((s) => s.timestamp),
+      defaultTimestamp,
+      surgeTimestamps,
       slots,
     });
   });
@@ -131,26 +193,38 @@ function createApi() {
 
     if (action === 'reset') {
       alertStates.delete(stateKey(slotKey, areaId));
-      response.json({ ok: true, timestamp: slotKey });
+      response.json(buildDashboard(opts));
       return;
     }
 
-    const currentAlert = dashboard.alerts.find((alert) => alert.areaId === areaId && !alert.resolved);
+    const currentAlert = dashboard.alerts.find((alert) => alert.areaId === areaId);
     if (!currentAlert) {
-      response.status(404).json({ error: 'Open alert not found for this area and timestamp' });
+      response.status(404).json({
+        error: {
+          code: 'ALERT_NOT_FOUND',
+          message: 'Alert not found for this area and timestamp',
+        },
+      });
       return;
     }
 
     if (action === 'acknowledge') {
       stateFor(slotKey, areaId).acknowledged = true;
     } else if (action === 'resolve') {
-      stateFor(slotKey, areaId).resolved = true;
+      const state = stateFor(slotKey, areaId);
+      state.acknowledged = true;
+      state.resolved = true;
     } else {
-      response.status(400).json({ error: 'Unsupported alert action (use acknowledge, resolve, or reset)' });
+      response.status(400).json({
+        error: {
+          code: 'INVALID_ACTION',
+          message: 'Unsupported alert action (use acknowledge, resolve, or reset)',
+        },
+      });
       return;
     }
 
-    response.json({ ok: true, timestamp: slotKey });
+    response.json(buildDashboard(opts));
   });
 
   app.get('/api/simulate/presets', (_request, response) => {
@@ -180,6 +254,7 @@ function createApi() {
     response.json({
       sourceLabel: csvSource.hasPedestrianData() ? csvSource.label : simulatedSource.label,
       dataDirectory: 'backend/data/reality-twin',
+      files: csvSource.getLoadedFiles(),
       sensors: csvSource.getLoadedSensors(),
     });
   });
@@ -189,6 +264,7 @@ function createApi() {
     response.json({
       ok: true,
       loadedCount: csvSource.getLoadedSensors().length,
+      loadedFiles: csvSource.getLoadedFiles().length,
       availableTimestamps: csvSource.getAvailableTimestamps(),
     });
   });

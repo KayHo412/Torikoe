@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
-import type { AlertAction, DashboardResponse, TimelineResponse } from '../api/types'
+import type { AlertAction, DashboardResponse, SeriesResponse, TimelineResponse } from '../api/types'
 
-export default function useTodayData() {
+export default function useTodayData(reloadKey = 0) {
   const [timeline, setTimeline] = useState<TimelineResponse | null>(null)
+  const [series, setSeries] = useState<SeriesResponse | null>(null)
   const [index, setIndex] = useState<number | null>(null)
   const cache = useRef(new Map<number, DashboardResponse>())
   const [version, setVersion] = useState(0)
@@ -14,8 +15,9 @@ export default function useTodayData() {
 
   const loadTimeline = useCallback(async () => {
     try {
-      const tl = await api.timeline()
+      const [tl, sr] = await Promise.all([api.timeline(), api.series().catch(() => null)])
       setTimeline(tl)
+      setSeries(sr)
       cache.current.clear()
       setVersion((v) => v + 1)
       setIndex((i) => {
@@ -30,7 +32,7 @@ export default function useTodayData() {
 
   useEffect(() => {
     loadTimeline()
-  }, [loadTimeline])
+  }, [loadTimeline, reloadKey])
 
   const fetchSlot = useCallback(async (i: number) => {
     const hit = cache.current.get(i)
@@ -55,22 +57,7 @@ export default function useTodayData() {
       .catch(() => setError('Could not load dashboard data.'))
       .finally(() => id === reqId.current && setLoading(false))
     if (timeline && index + 1 < timeline.slots.length) fetchSlot(index + 1).catch(() => {})
-  }, [index, fetchSlot, timeline])
-
-  // Background prefetch of the whole day for the activity chart.
-  useEffect(() => {
-    if (!timeline) return
-    let cancelled = false
-    ;(async () => {
-      const all = timeline.slots.map((s) => s.index)
-      for (let k = 0; k < all.length && !cancelled; k += 4) {
-        await Promise.all(all.slice(k, k + 4).map((i) => fetchSlot(i).catch(() => null)))
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [timeline, fetchSlot])
+  }, [index, fetchSlot, timeline, reloadKey])
 
   const alertAction = useCallback(
     async (areaId: string, action: AlertAction) => {
@@ -105,5 +92,5 @@ export default function useTodayData() {
     [current, index],
   )
 
-  return { timeline, index, setIndex, current, loading, error, cache: cache.current, version, alertAction, reload: loadTimeline }
+  return { timeline, series, index, setIndex, current, loading, error, cache: cache.current, version, alertAction, reload: loadTimeline }
 }
