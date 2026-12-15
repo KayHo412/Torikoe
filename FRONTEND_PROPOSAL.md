@@ -70,6 +70,7 @@ Add two clear workspace tabs under **Workspace**:
      - `Walkway Surge (+45%)`
      - `Arctic Wind (-15°C, 9 m/s)`
      - `Combined Peak Rush`
+     - `Freeze-Thaw Slush (-1°C)`
      - `Sensor Dropout`
 2. **2-Column Interactive Workspace**
    - **Left Panel — Scenario Controls:**
@@ -80,9 +81,10 @@ Add two clear workspace tabs under **Workspace**:
        - Live readout of computed **Wind Chill (°C)** returned by the backend.
      - **Reset to Baseline** button.
      - Every slider change sends `POST /api/simulate` (debounced ~150 ms).
-   - **Right Panel — Live System Response:**
+   - **Right Panel — Live System Response & Schematic Map:**
+     - **Live Schematic Keskustori Map:** Reuse the same `<MarketMap />` component from Tab 1 so dragging any corridor slider up (or clicking a preset) immediately highlights that corridor as `RISING` or `OFFLINE` on the schematic map (keep the *"Illustrative schematic · not a navigational or safety map"* disclaimer visible).
      - **Baseline Diff Strip:** Shows `baselineComparison.baselineTotal → simulatedTotal` (`+delta`), `baselineAlertCount → simulatedAlertCount`, and `baselineWindChillC → simulatedWindChillC`.
-     - **Triggered Alerts & Steward Instructions:** Immediately pops up exact warnings and plain-language instructions from `alerts` + `advisories` (e.g., steward dispatch, cold-weather steward rotation, signage check, or sensor-offline manual check).
+     - **Triggered Alerts & Steward Instructions:** Immediately pops up exact warnings and plain-language instructions from `alerts` + `advisories` (e.g., steward dispatch, commuter bypass guidance, stroller/wheelchair clearance, freeze-thaw gritting check, cold-weather steward rotation, signage check, or sensor-offline manual check).
      - **15-Min & 30-Min Trend Projection:** Displays each corridor's `area.projection.in15Min` and `area.projection.in30Min` (can be drawn as a dashed extension on the chart) with a clear note: *"Transparent damped-linear trend heuristic, not ML."*
 
 ---
@@ -167,7 +169,12 @@ interface OperationalAlert {
 
 interface OperationalAdvisory {
   id: string;
-  category: 'weather-cold' | 'weather-wind' | 'combined-weather-surge' | 'sensor-health';
+  category:
+    | 'weather-cold'
+    | 'weather-wind'
+    | 'weather-freeze-thaw'
+    | 'combined-weather-surge'
+    | 'sensor-health';
   severity: 'info' | 'medium' | 'high';
   title: string;
   reason: string;
@@ -253,3 +260,14 @@ baselineComparison: {
 
 Whenever new Reality Twin CSVs are exported from other locations, simply drop them into `backend/data/reality-twin/`.  
 All known Tampere sensor IDs (Keskustori D walkways, bike lanes, roadway, buses, Tuomiokirkonkatu 30, and all 9 `Sensorihubi` hubs) are pre-registered in `backend/data-sources/sensor-registry.ts`, and any new unregistered IDs load automatically with a safe fallback name.
+
+---
+
+## 5. Future Development Roadmap (Tampere Keskustori–Specific)
+
+Next-phase upgrades beyond the current MVP (note: freeze-thaw surface checks, commuter/stroller steward guidance, and the live schematic map in Tab 2 are already included in the current API & proposal):
+
+1. **Multimodal Transit & Bike-Lane Spillover Signals:** Ingest Keskustori D `bus_count`, `tram_count`, and bike-lane `pedestrian_count` streams to anticipate incoming transit waves and flag pedestrian spillover near cycling/*Ratikka* corridors.
+2. **Multi-Hub Wind-Tunnel Clustering:** Combine wind direction and gusts across multiple downtown `Sensorihubi` stations (8, 14, 15, 16, 18, 20, 24, 25, 32) to anticipate when cold drafts from Tammerkoski/Hämeenkatu push visitors into sheltered food and *glögi* zones.
+3. **Authorized Live Reality Twin API & Multi-Week Forecasting:** Replace the CSV replay adapter with an authorized live Tampere IoT API adapter behind `PedestrianDataSource`, and upgrade the simple damped-linear trend heuristic only after multi-week historical data is available.
+

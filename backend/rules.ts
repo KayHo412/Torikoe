@@ -3,7 +3,12 @@ import type { MapSlot, PedestrianReading, WeatherSnapshot } from './data-sources
 import { isRising, MIN_BASELINE_FOR_RISE, RISING_THRESHOLD_PERCENT } from './rising-rule.js';
 
 export type AlertSeverity = 'info' | 'medium' | 'high';
-export type AdvisoryCategory = 'weather-cold' | 'weather-wind' | 'combined-weather-surge' | 'sensor-health';
+export type AdvisoryCategory =
+  | 'weather-cold'
+  | 'weather-wind'
+  | 'weather-freeze-thaw'
+  | 'combined-weather-surge'
+  | 'sensor-health';
 
 export interface AreaProjection {
   in15Min: number;
@@ -107,19 +112,24 @@ export function projectNextIntervals(readings: number[], offline = false): AreaP
 
 function buildStewardRecommendation(area: EvaluatedArea, weather: WeatherSnapshot | null): string {
   const def = lookupByAreaId(area.id);
+  const temp = weather?.temperatureC ?? null;
   const harshCold = (weather?.windChillC ?? 0) <= -10;
   const strongWind = (weather?.windSpeedMs ?? 0) >= 6;
+  const freezeThaw = temp !== null && temp >= -3 && temp <= 2;
 
-  let base = `Ask a steward to check ${area.name} and help keep pedestrian flow comfortable.`;
+  let base = `Ask a steward to check ${area.name}, verify stall queues are not narrowing passage for strollers/wheelchairs, and help keep pedestrian flow comfortable.`;
   if (def?.oppositeAreaId) {
     const opposite = lookupByAreaId(def.oppositeAreaId);
     if (opposite) {
-      base = `Ask a steward to check ${area.name}; if busy, guide overflow toward ${opposite.areaName}.`;
+      base = `Ask a steward to check ${area.name} for stall-queue spillover (keep stroller/wheelchair passage clear) and guide through-commuters toward ${opposite.areaName}.`;
     }
   }
 
+  if (freezeThaw) {
+    return `${base} Near-freezing temperatures (${temp}°C) may pack snow into slippery ice/slush — check whether gritting is needed.`;
+  }
   if (harshCold || strongWind) {
-    return `${base} Cold/windy conditions may cause visitors to cluster near sheltered stalls.`;
+    return `${base} Cold/windy drafts across Keskustori may cause visitors to cluster near sheltered glögi/food tents.`;
   }
   return base;
 }
@@ -127,6 +137,7 @@ function buildStewardRecommendation(area: EvaluatedArea, weather: WeatherSnapsho
 export function evaluateWeatherAdvisories(
   weather: WeatherSnapshot | null,
   risingAreas: EvaluatedArea[],
+  latestTotal = 0,
 ): OperationalAdvisory[] {
   if (!weather || weather.source === 'unavailable') return [];
 
@@ -134,6 +145,21 @@ export function evaluateWeatherAdvisories(
   const temp = weather.temperatureC;
   const wind = weather.windSpeedMs;
   const chill = weather.windChillC ?? temp;
+
+  if (temp !== null && temp >= -3 && temp <= 2) {
+    const heavyFootTraffic = latestTotal >= 300 || risingAreas.length > 0;
+    advisories.push({
+      id: 'weather-freeze-thaw',
+      category: 'weather-freeze-thaw',
+      severity: heavyFootTraffic ? 'high' : 'medium',
+      title: `Freeze-thaw surface check (${temp}°C)`,
+      reason: heavyFootTraffic
+        ? `Temperature is ${temp}°C with heavy foot traffic (${latestTotal} people / 15 min), which compacts snow into slick ice or slush.`
+        : `Downtown ${weather.stationName} reports ${temp}°C — near-freezing conditions can create slippery patches.`,
+      recommendation:
+        'Check busy walkways for gritting/sanding needs and verify that slush or queues are not obstructing strollers and mobility aids.',
+    });
+  }
 
   if (chill !== null && chill <= -15) {
     advisories.push({
@@ -278,12 +304,13 @@ export function evaluateSnapshot(
   }
 
   const risingAreas = areas.filter((a) => a.rising);
-  advisories.push(...evaluateWeatherAdvisories(weather, risingAreas));
+  const latestTotal = areas.reduce((sum, a) => sum + (a.offline ? 0 : a.latestCount), 0);
+  advisories.push(...evaluateWeatherAdvisories(weather, risingAreas, latestTotal));
 
   return {
     timestamps,
     areas,
-    latestTotal: areas.reduce((sum, a) => sum + (a.offline ? 0 : a.latestCount), 0),
+    latestTotal,
     alerts: alerts.filter((a) => !a.resolved),
     advisories,
     weather,
