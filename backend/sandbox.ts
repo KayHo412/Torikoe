@@ -95,6 +95,20 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
     },
   },
   {
+    id: 'freeze-thaw-rush',
+    name: 'Freeze-Thaw Slush + Peak Crowd (-1°C)',
+    description: 'Near-freezing temperature (-1°C) with busy walkways to trigger gritting and stroller/accessibility advisories.',
+    baseTimestamp: '15:30',
+    areaOverrides: {
+      'keskustori-d-north-westbound': { multiplier: 1.4 },
+      'keskustori-d-south-eastbound': { deltaPeople: 30 },
+    },
+    weatherOverrides: {
+      temperatureC: -1,
+      windSpeedMs: 2.5,
+    },
+  },
+  {
     id: 'sensor-dropout',
     name: 'Sensor Dropout (Weak Signal)',
     description: 'Simulates an offline sensor on Keskustori D North Walkway to show false-alert suppression.',

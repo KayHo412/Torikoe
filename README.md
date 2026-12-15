@@ -48,3 +48,16 @@ For the frontend production build, run `npm run build`. To run only the API back
 ## Connecting a real source later
 
 Add a CSV or API adapter under `backend/data-sources/` that implements `PedestrianDataSource` from `backend/data-sources/types.ts`. Return readings with an area id/name, timestamp, and people-per-15-minute value, and provide an accurate source label. Select the adapter when constructing the API in `backend/index.ts`; the dashboard response and alert rule can continue to consume the same reading shape.
+
+## Future development
+
+Planned Keskustori-specific enhancements (see also [FRONTEND_PROPOSAL.md](FRONTEND_PROPOSAL.md)):
+
+- **Freeze-thaw surface checks (`-3°C` to `+2°C`):** Prompt gritting/sanding checks when near-freezing temperatures coincide with heavy walkway traffic.
+- **Commuter vs. market perimeter guidance:** Help staff keep Hämeenkatu transit-commuter bypasses clear when market-side stall queues grow.
+- **Accessibility & stroller checks:** Add explicit stroller/wheelchair clearance checks to peak-hour steward prompts.
+- **Multimodal transit & bike-lane spillover:** Ingest Keskustori D `bus_count`, `tram_count`, and bike-lane `pedestrian_count` feeds to anticipate transit waves and spot walkway spillover.
+- **Open-square wind-tunnel clustering:** Use wind direction and gusts from downtown `Sensorihubi` stations to anticipate clustering around sheltered food and *glögi* zones.
+- **Live schematic map in What-If Sandbox:** Show real-time corridor highlights on the schematic map as sandbox sliders are adjusted.
+- **Authorized live API & multi-week forecasting:** Swap the CSV replay adapter for an authorized live Reality Twin data feed and upgrade the rule-based trend heuristic once multi-week history is available.
+
