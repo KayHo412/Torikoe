@@ -1,0 +1,124 @@
+// Coordinates use the attached Joulutori PDF's pixel space (≈1950×1240),
+// so stalls and landmarks line up with the official market map.
+import type { MapSlot } from '../../api/types'
+
+export const VIEWBOX = { x: 40, y: 236, w: 1870, h: 1054 }
+
+export const toPct = (x: number, y: number) => ({
+  left: `${((x - VIEWBOX.x) / VIEWBOX.w) * 100}%`,
+  top: `${((y - VIEWBOX.y) / VIEWBOX.h) * 100}%`,
+})
+
+export const SQUARE_PATH = 'M115 305 L630 305 Q850 440 1100 475 L1800 475 L1800 1150 L115 1150 Z'
+
+// [number, cx, cy, rotation, w, h]
+export const STALLS: Array<[number, number, number, number, number?, number?]> = [
+  [1, 405, 322, -30], [2, 468, 357, -30], [3, 550, 402, -35, 100, 54], [4, 650, 488, -30, 42, 32],
+  [5, 340, 417, -30], [6, 398, 455, -30], [7, 455, 489, -30], [8, 530, 527, -32, 96, 46],
+  [9, 578, 607, -52, 96, 54], [10, 485, 582, -30], [11, 375, 570, -15, 92, 44], [12, 295, 642, -65, 96, 46],
+  [13, 272, 752, -87, 96, 44], [14, 682, 727, 0, 104, 50], [15, 590, 760, -45], [16, 550, 819, -52],
+  [17, 522, 882, -75], [18, 515, 952, -82], [19, 570, 1012, -10], [20, 645, 997, 32], [21, 692, 937, -70],
+  [22, 705, 869, -90], [23, 705, 802, -90], [24, 398, 955, -80], [25, 418, 1022, -70], [26, 464, 1080, -40],
+  [27, 525, 1118, -10], [28, 595, 1125, 0], [29, 695, 1122, 0, 36, 30], [30, 762, 1062, -32], [31, 815, 997, -65, 86, 46],
+  [32, 840, 910, -85], [33, 846, 819, -90], [34, 885, 739, 0], [35, 906, 802, -75], [36, 938, 877, -55],
+  [37, 993, 940, -35], [38, 1053, 977, -25], [39, 1120, 1002, -15], [40, 1208, 1017, -5, 100, 44],
+  [41, 1213, 894, -80], [42, 1145, 884, -30], [43, 1082, 852, -45], [44, 1040, 807, -55], [45, 1017, 754, -75],
+  [46, 1012, 690, -110], [47, 1055, 635, -40], [48, 1126, 613, 0], [49, 1196, 652, 40], [50, 1221, 708, 70],
+  [51, 1228, 768, 90], [52, 1226, 836, 90], [53, 987, 540, -40], [54, 1033, 509, -30], [55, 1087, 485, -20],
+  [56, 1295, 595, -75, 100, 44], [60, 1776, 767, -30, 54, 40],
+]
+
+export interface SlotGeometry {
+  path: string
+  /** sensor node */
+  node: [number, number]
+  /** label chip anchor */
+  label: [number, number]
+  labelAlign: 'left' | 'right' | 'center'
+  /** offset applied per extra corridor sharing this slot: [pathDx, pathDy, labelDx, labelDy] */
+  stack: [number, number, number, number]
+  /** direction keywords matching the path's drawn direction */
+  forward: string[]
+  entrance: string
+}
+
+export const SLOTS: Record<Exclude<MapSlot, 'ambient'>, SlotGeometry> = {
+  'west-corridor': {
+    path: 'M150 250 L320 330 L450 422 L560 480 L642 548',
+    node: [320, 330],
+    label: [80, 440],
+    labelAlign: 'left',
+    stack: [22, -26, 0, 62],
+    forward: ['east', 'south', 'in'],
+    entrance: 'Kauppakatu entrance',
+  },
+  'north-walkway': {
+    path: 'M1300 466 L1180 462 Q1060 452 960 424 Q880 400 790 386',
+    node: [1170, 461],
+    label: [1290, 400],
+    labelAlign: 'center',
+    stack: [0, -26, 210, 0],
+    forward: ['west', 'south', 'in'],
+    entrance: 'North entrance',
+  },
+  'north-bike': {
+    path: 'M1300 436 L1180 432 Q1065 422 968 394 Q890 370 800 356',
+    node: [960, 394],
+    label: [930, 312],
+    labelAlign: 'center',
+    stack: [0, -24, -220, 0],
+    forward: ['west'],
+    entrance: 'North cycle lane',
+  },
+  'south-walkway': {
+    path: 'M640 1168 L1000 1168 Q1150 1168 1300 1168 L1680 1168',
+    node: [900, 1168],
+    label: [1240, 1112],
+    labelAlign: 'center',
+    stack: [0, 0, -230, 0],
+    forward: ['east'],
+    entrance: 'Hämeenkatu',
+  },
+  'south-bike': {
+    path: 'M640 1192 L1000 1192 Q1150 1192 1300 1192 L1680 1192',
+    node: [1500, 1192],
+    label: [1520, 1112],
+    labelAlign: 'center',
+    stack: [0, 0, -230, -60],
+    forward: ['east'],
+    entrance: 'Hämeenkatu cycle lane',
+  },
+  'east-street': {
+    path: 'M1850 1150 L1850 840 L1850 500',
+    node: [1850, 840],
+    label: [1810, 950],
+    labelAlign: 'right',
+    stack: [-24, 0, 0, -62],
+    forward: ['north'],
+    entrance: 'Teatteri edge',
+  },
+  'center-plaza': {
+    path: 'M640 668 L800 668 L960 690',
+    node: [800, 668],
+    label: [800, 712],
+    labelAlign: 'center',
+    stack: [0, 26, 0, 62],
+    forward: ['east'],
+    entrance: 'Central aisle',
+  },
+}
+
+export const ENTRANCES = [
+  { id: 'kauppakatu', x: 330, y: 300, label: 'Kauppakatu', slot: 'west-corridor' },
+  { id: 'north', x: 1170, y: 465, label: 'North', slot: 'north-walkway' },
+  { id: 'raatihuone', x: 300, y: 950, label: 'Raatihuone', slot: null },
+  { id: 'hameenkatu', x: 1740, y: 1150, label: 'Hämeenkatu', slot: 'south-walkway' },
+] as const
+
+export const ROBOT = {
+  holdPoint: [1400, 525] as [number, number],
+  planned: 'M1400 525 L1300 478 L1180 474 Q1060 462 990 470 L720 432 L655 470 L642 548 L560 480 L450 422 L330 345',
+  alternative: 'M1400 525 L1320 600 L1318 1140 L150 1140 L150 430 L330 345',
+  plannedCrosses: ['north-walkway', 'north-bike', 'center-plaza', 'west-corridor'] as MapSlot[],
+  alternativeCrosses: ['south-walkway', 'south-bike'] as MapSlot[],
+}
