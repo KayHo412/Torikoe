@@ -3,6 +3,7 @@ import type { PedestrianDataSource, PedestrianReading } from './types.js';
 /** Deterministic example readings. These are fabricated, not sensor data. */
 export class SimulatedPedestrianDataSource implements PedestrianDataSource {
   readonly label = 'SIMULATED DATA';
+  readonly isSimulated = true;
 
   getReadings(): PedestrianReading[] {
     const samples: Record<string, { areaName: string; counts: number[] }> = {
