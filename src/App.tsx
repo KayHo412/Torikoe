@@ -26,6 +26,7 @@ function Logo() {
 export default function App() {
   const [view, setView] = useState<View>('today')
   const [sources, setSources] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     if (!sources) return
@@ -89,7 +90,9 @@ export default function App() {
       </aside>
 
       <main className="min-w-0 flex-1">
-        <div className="mx-auto max-w-[1680px] px-4 py-3 lg:px-5">{view === 'today' ? <TodayView /> : <SandboxView />}</div>
+        <div className="mx-auto max-w-[1680px] px-4 py-3 lg:px-5">
+          {view === 'today' ? <TodayView reloadKey={reloadKey} /> : <SandboxView reloadKey={reloadKey} />}
+        </div>
       </main>
 
       {sources && (
@@ -101,7 +104,7 @@ export default function App() {
                 <X size={16} />
               </button>
             </div>
-            <DataSourcesView />
+            <DataSourcesView onReloaded={() => setReloadKey((k) => k + 1)} />
           </div>
         </div>
       )}

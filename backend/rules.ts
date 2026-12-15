@@ -287,7 +287,7 @@ export function evaluateSnapshot(
     } else if (rising) {
       const state = getAlertState(areaId);
       alerts.push({
-        id: areaId,
+        id: `${areaId}@${latestReading.timestamp}`,
         areaId,
         areaName: area.name,
         severity: harshWeather || changePercent >= 45 ? 'high' : 'medium',
@@ -311,7 +311,7 @@ export function evaluateSnapshot(
     timestamps,
     areas,
     latestTotal,
-    alerts: alerts.filter((a) => !a.resolved),
+    alerts,
     advisories,
     weather,
     rule: `Flag an area when its latest 15-minute sample is at least ${RISING_THRESHOLD_PERCENT}% above the preceding sample (baseline ≥ ${MIN_BASELINE_FOR_RISE} people) and sensor signal is healthy.`,

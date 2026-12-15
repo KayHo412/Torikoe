@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import type { DashboardResponse, TimelineResponse } from '../../api/types'
+import type { DashboardResponse, SeriesResponse, TimelineResponse } from '../../api/types'
 import { corridorColors, fmt, isCorridor } from '../../lib/format'
 import SourceTag from '../../components/ui/SourceTag'
 
@@ -8,12 +8,14 @@ type Row = Record<string, number | string | null | undefined>
 
 export default function ActivityChart({
   timeline,
+  series,
   cache,
   version,
   current,
   onSelect,
 }: {
   timeline: TimelineResponse
+  series: SeriesResponse | null
   cache: Map<number, DashboardResponse>
   version: number
   current: DashboardResponse
@@ -33,6 +35,17 @@ export default function ActivityChart({
         return row
       })
     }
+    if (series) {
+      const seriesById = new Map(series.areas.map((a) => [a.id, a.counts]))
+      return series.slots.map((s, slotIdx) => {
+        const row: Row = { ts: s.timestamp }
+        for (const a of corridors) {
+          const counts = seriesById.get(a.id)
+          row[a.id] = counts ? (counts[slotIdx] ?? null) : null
+        }
+        return row
+      })
+    }
     return timeline.slots.map((s) => {
       const d = cache.get(s.index)
       const row: Row = { ts: s.timestamp }
@@ -43,7 +56,7 @@ export default function ActivityChart({
       return row
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [range, current, timeline, version])
+  }, [range, current, timeline, series, version])
 
   // Hatched bands where a corridor has no data (distinct from a plotted 0).
   const gaps = useMemo(() => {
@@ -119,7 +132,7 @@ export default function ActivityChart({
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={rows}
-            margin={{ top: 6, right: 10, left: -14, bottom: 0 }}
+            margin={{ top: 6, right: 20, left: -14, bottom: 0 }}
             onClick={(e) => {
               const label = (e as { activeLabel?: string } | null)?.activeLabel
               const i = timeline.slots.findIndex((s) => s.timestamp === label)

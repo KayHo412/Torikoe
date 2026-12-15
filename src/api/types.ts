@@ -51,7 +51,7 @@ export interface OperationalAlert {
 
 export interface OperationalAdvisory {
   id: string
-  category: 'weather-cold' | 'weather-wind' | 'combined-weather-surge' | 'sensor-health'
+  category: 'weather-cold' | 'weather-wind' | 'weather-freeze-thaw' | 'combined-weather-surge' | 'sensor-health'
   severity: Severity
   title: string
   reason: string
@@ -171,4 +171,19 @@ export interface SensorFile {
 
 export interface SensorsResponse {
   files: SensorFile[]
+}
+
+export interface SeriesResponse {
+  sourceLabel: string
+  slots: Array<{
+    index: number
+    timestamp: string
+    bucketIso: string
+  }>
+  areas: Array<{
+    id: string
+    name: string
+    mapSlot: MapSlot
+    counts: Array<number | null>
+  }>
 }

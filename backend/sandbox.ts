@@ -29,6 +29,7 @@ export interface SandboxPreset {
   id: string;
   name: string;
   description: string;
+  icon?: 'sun' | 'users' | 'snow' | 'zap' | 'wifi-off' | 'thermometer';
   baseTimestamp: string;
   areaOverrides: Record<string, AreaOverride>;
   weatherOverrides: WeatherOverride;
@@ -53,26 +54,29 @@ export interface SandboxResult extends EvaluationResult {
 export const SANDBOX_PRESETS: SandboxPreset[] = [
   {
     id: 'baseline-afternoon',
-    name: 'Normal Afternoon (15:30 Baseline)',
+    name: 'Normal Afternoon',
     description: 'Calm real 15 Dec 15:30 baseline with no rising corridors and mild winter breeze.',
+    icon: 'sun',
     baseTimestamp: '15:30',
     areaOverrides: {},
     weatherOverrides: {},
   },
   {
     id: 'walkway-surge',
-    name: 'Walkway Surge (+45% South Walkway)',
-    description: 'Simulates a sudden +45% pedestrian wave on Keskustori D South Walkway to trigger a steward check.',
+    name: 'Walkway Surge (+65 North)',
+    description: 'Simulates a sudden +65 pedestrian wave on Keskustori D North Walkway to trigger a steward check and alternate-route planning.',
+    icon: 'users',
     baseTimestamp: '15:30',
     areaOverrides: {
-      'keskustori-d-south-eastbound': { multiplier: 1.45 },
+      'keskustori-d-north-westbound': { deltaPeople: 65 },
     },
     weatherOverrides: {},
   },
   {
     id: 'arctic-gust',
-    name: 'Arctic Wind (-15°C, 9 m/s)',
-    description: 'Drops temperature to -15°C and increases wind to 9 m/s to show cold-stress and signage advisories.',
+    name: 'Arctic Wind (−15°C, 9 m/s)',
+    description: 'Drops temperature to −15°C and increases wind to 9 m/s to show cold-stress, shelter-clustering, and wind advisories.',
+    icon: 'snow',
     baseTimestamp: '15:30',
     areaOverrides: {},
     weatherOverrides: {
@@ -82,12 +86,13 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
   },
   {
     id: 'peak-winter-rush',
-    name: 'Combined Peak Rush + Harsh Weather',
-    description: 'Combines a +50% surge on North Walkway with -12°C temperature and 7.5 m/s wind.',
+    name: 'Combined Peak Rush',
+    description: 'Combines surges on North Walkway (+80) and Tuomiokirkonkatu (+50) with −12°C temperature and 7.5 m/s wind.',
+    icon: 'zap',
     baseTimestamp: '15:30',
     areaOverrides: {
-      'keskustori-d-north-westbound': { multiplier: 1.5 },
-      'tuomiokirkonkatu-30-northbound': { deltaPeople: 40 },
+      'keskustori-d-north-westbound': { deltaPeople: 80 },
+      'tuomiokirkonkatu-30-northbound': { deltaPeople: 50 },
     },
     weatherOverrides: {
       temperatureC: -12,
@@ -96,12 +101,13 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
   },
   {
     id: 'freeze-thaw-rush',
-    name: 'Freeze-Thaw Slush + Peak Crowd (-1°C)',
-    description: 'Near-freezing temperature (-1°C) with busy walkways to trigger gritting and stroller/accessibility advisories.',
+    name: 'Freeze-Thaw Slush (−1°C)',
+    description: 'Near-freezing temperature (−1°C) with busy walkways (+60 North, +40 South) to trigger gritting and stroller/accessibility advisories.',
+    icon: 'thermometer',
     baseTimestamp: '15:30',
     areaOverrides: {
-      'keskustori-d-north-westbound': { multiplier: 1.4 },
-      'keskustori-d-south-eastbound': { deltaPeople: 30 },
+      'keskustori-d-north-westbound': { deltaPeople: 60 },
+      'keskustori-d-south-eastbound': { deltaPeople: 40 },
     },
     weatherOverrides: {
       temperatureC: -1,
@@ -110,8 +116,9 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
   },
   {
     id: 'sensor-dropout',
-    name: 'Sensor Dropout (Weak Signal)',
-    description: 'Simulates an offline sensor on Keskustori D North Walkway to show false-alert suppression.',
+    name: 'Sensor Dropout',
+    description: 'Simulates an offline sensor on Keskustori D North Walkway during the 16:15 peak to show false-alert suppression.',
+    icon: 'wifi-off',
     baseTimestamp: '16:15',
     areaOverrides: {
       'keskustori-d-north-westbound': { forceOffline: true },
@@ -130,15 +137,12 @@ export function runSandboxSimulation(
     ? SANDBOX_PRESETS.find((p) => p.id === request.presetId) ?? null
     : null;
 
-  const mergedAreaOverrides: Record<string, AreaOverride> = {
-    ...(preset?.areaOverrides ?? {}),
-    ...(request.areaOverrides ?? {}),
-  };
+  // Client-supplied override maps are authoritative so resetting or clearing individual sliders always works.
+  const mergedAreaOverrides: Record<string, AreaOverride> =
+    request.areaOverrides !== undefined ? request.areaOverrides : (preset?.areaOverrides ?? {});
 
-  const mergedWeatherOverrides: WeatherOverride = {
-    ...(preset?.weatherOverrides ?? {}),
-    ...(request.weatherOverrides ?? {}),
-  };
+  const mergedWeatherOverrides: WeatherOverride =
+    request.weatherOverrides !== undefined ? request.weatherOverrides : (preset?.weatherOverrides ?? {});
 
   const noState = () => ({ acknowledged: false, resolved: false });
   const baselineEval = evaluateSnapshot(baseReadings, baseWeather, noState);

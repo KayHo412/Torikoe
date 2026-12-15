@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowRight, Check, CheckCheck, ChevronDown, CloudSnow, RotateCcw, ShieldCheck, Signal, Wind, Zap } from 'lucide-react'
+import { ArrowRight, Check, CheckCheck, ChevronDown, CloudSnow, RotateCcw, ShieldCheck, Signal, Snowflake, Wind, Zap } from 'lucide-react'
 import type { AlertAction, OperationalAdvisory, OperationalAlert } from '../../api/types'
 import { SEVERITY_RANK, fmt, pct } from '../../lib/format'
 import SeverityBadge, { SEVERITY_STYLE } from '../../components/ui/SeverityBadge'
@@ -80,6 +80,7 @@ export function AlertCard({
 const ADVISORY_ICON = {
   'weather-cold': CloudSnow,
   'weather-wind': Wind,
+  'weather-freeze-thaw': Snowflake,
   'combined-weather-surge': Zap,
   'sensor-health': Signal,
 }

@@ -48,7 +48,7 @@ export default function ScenarioControls({
   focused: string | null
   onFocus: (id: string) => void
 }) {
-  const temp = weatherOverrides.temperatureC ?? Math.round(baselineWeather?.temperatureC ?? -8)
+  const temp = weatherOverrides.temperatureC ?? baselineWeather?.temperatureC ?? -8
   const wind = weatherOverrides.windSpeedMs ?? baselineWeather?.windSpeedMs ?? 4
 
   return (
@@ -109,18 +109,21 @@ export default function ScenarioControls({
           <span className="flex-1 text-[12px] font-semibold">Temperature</span>
           <span className="text-[12.5px] font-semibold tnum text-sim-ink">{fmt1(temp)} °C</span>
         </div>
-        <Range label="Temperature" min={-25} max={5} step={1} value={temp} onChange={(v) => onWeather({ ...weatherOverrides, temperatureC: v })} />
+        <Range label="Temperature" min={-25} max={5} step={0.5} value={temp} onChange={(v) => onWeather({ ...weatherOverrides, temperatureC: v })} />
         <div className="flex items-center gap-2 pt-1">
           <Wind size={13} className="text-sim" />
           <span className="flex-1 text-[12px] font-semibold">Wind speed</span>
           <span className="text-[12.5px] font-semibold tnum text-sim-ink">{fmt1(wind)} m/s</span>
         </div>
         <Range label="Wind speed" min={0} max={15} step={0.5} value={wind} onChange={(v) => onWeather({ ...weatherOverrides, windSpeedMs: v })} />
-        <div className="flex items-center justify-between rounded-md bg-canvas px-2.5 py-1.5">
-          <span className="flex items-center gap-1.5 text-[11.5px] text-muted">
-            Wind chill <SourceTag source="modelled" />
-          </span>
-          <span className="font-display text-[14px] font-semibold tnum">{fmt1(simWindChill)} °C</span>
+        <div className="flex items-center justify-between gap-2 rounded-md bg-canvas px-2.5 py-2">
+          <div className="min-w-0">
+            <div className="whitespace-nowrap text-[11px] font-medium text-muted">Wind chill</div>
+            <div className="mt-0.5">
+              <SourceTag source="modelled" />
+            </div>
+          </div>
+          <span className="shrink-0 whitespace-nowrap font-display text-[15px] font-semibold tnum">{fmt1(simWindChill)} °C</span>
         </div>
       </div>
 

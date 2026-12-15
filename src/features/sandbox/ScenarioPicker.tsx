@@ -1,7 +1,14 @@
-import { CloudSnow, FlaskConical, Sun, Users, WifiOff, Zap } from 'lucide-react'
+import { CloudSnow, FlaskConical, Sun, Thermometer, Users, WifiOff, Zap } from 'lucide-react'
 import type { SandboxPreset } from '../../api/types'
 
-const ICONS: Record<string, typeof Sun> = { sun: Sun, users: Users, snow: CloudSnow, zap: Zap, 'wifi-off': WifiOff }
+const ICONS: Record<string, typeof Sun> = {
+  sun: Sun,
+  users: Users,
+  snow: CloudSnow,
+  zap: Zap,
+  'wifi-off': WifiOff,
+  thermometer: Thermometer,
+}
 const BY_ID: Record<string, typeof Sun> = {
   'normal-afternoon': Sun,
   'walkway-surge': Users,

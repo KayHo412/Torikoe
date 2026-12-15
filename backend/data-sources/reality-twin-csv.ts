@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { lookupSensor } from './sensor-registry.js';
 import type {
   DataGap,
+  FullDaySeriesResponse,
+  LoadedFileSummary,
   LoadedSensorSummary,
   PedestrianDataSource,
   PedestrianReading,
@@ -44,6 +46,25 @@ const GAP_THRESHOLD_MS = 45 * 60 * 1000;
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
+}
+
+function formatTampereDateTime(utcIso: string): string {
+  const ms = Date.parse(utcIso);
+  if (Number.isNaN(ms)) return utcIso;
+  const local = new Date(ms + TAMPERE_OFFSET_MINUTES * 60 * 1000);
+  const year = local.getUTCFullYear();
+  const month = pad2(local.getUTCMonth() + 1);
+  const day = pad2(local.getUTCDate());
+  const hour = pad2(local.getUTCHours());
+  const minute = pad2(local.getUTCMinutes());
+  return `${year}-${month}-${day} ${hour}:${minute}`;
+}
+
+function formatTampereTime(utcIso: string): string {
+  const ms = Date.parse(utcIso);
+  if (Number.isNaN(ms)) return utcIso;
+  const local = new Date(ms + TAMPERE_OFFSET_MINUTES * 60 * 1000);
+  return `${pad2(local.getUTCHours())}:${pad2(local.getUTCMinutes())}`;
 }
 
 function toTampereBucket(timestampMs: number): { bucketIso: string; label: string; bucketStartMs: number } {
@@ -282,6 +303,71 @@ export class RealityTwinCsvDataSource implements PedestrianDataSource {
 
   getLoadedSensors(): LoadedSensorSummary[] {
     return this.loadedSensors;
+  }
+
+  getLoadedFiles(): LoadedFileSummary[] {
+    const byFile = new Map<string, LoadedFileSummary>();
+
+    for (const s of this.loadedSensors) {
+      const firstLocal = formatTampereDateTime(s.firstTimestampUtc);
+      const lastLocal = formatTampereDateTime(s.lastTimestampUtc);
+      const mappedGaps = s.gaps.map((g) => ({
+        sensorId: s.sensorId,
+        from: formatTampereTime(g.fromUtc),
+        to: formatTampereTime(g.toUtc),
+      }));
+
+      const existing = byFile.get(s.fileName);
+      if (existing) {
+        if (!existing.sensorIds.includes(s.sensorId)) {
+          existing.sensorIds.push(s.sensorId);
+        }
+        existing.rowCount += s.rowCount;
+        if (existing.firstTimestamp && firstLocal < existing.firstTimestamp) {
+          existing.firstTimestamp = firstLocal;
+        }
+        if (existing.lastTimestamp && lastLocal > existing.lastTimestamp) {
+          existing.lastTimestamp = lastLocal;
+        }
+        existing.gaps.push(...mappedGaps);
+      } else {
+        byFile.set(s.fileName, {
+          fileName: s.fileName,
+          sensorIds: [s.sensorId],
+          rowCount: s.rowCount,
+          firstTimestamp: firstLocal,
+          lastTimestamp: lastLocal,
+          gaps: mappedGaps,
+        });
+      }
+    }
+
+    return Array.from(byFile.values());
+  }
+
+  getFullDaySeries(): FullDaySeriesResponse {
+    const slots = this.sharedBuckets.map((b, index) => ({
+      index,
+      timestamp: b.label,
+      bucketIso: b.bucketIso,
+    }));
+
+    const areas = this.pedestrianSeries.map((series) => ({
+      id: series.definition.areaId,
+      name: series.definition.areaName,
+      mapSlot: series.definition.mapSlot,
+      counts: this.sharedBuckets.map((bucket) => {
+        const entry = series.buckets.get(bucket.bucketIso);
+        if (!entry || entry.sampleCount < 5) return null;
+        return Math.round(entry.sum);
+      }),
+    }));
+
+    return {
+      sourceLabel: this.label,
+      slots,
+      areas,
+    };
   }
 
   getReadings(options?: { at?: string; index?: number }): PedestrianReading[] {
