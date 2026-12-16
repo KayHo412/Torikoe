@@ -6,7 +6,7 @@ export default function Card({
   title,
   subtitle,
   actions,
-  bodyClassName = 'p-5',
+  bodyClassName = 'p-4',
 }: {
   children: ReactNode
   className?: string
@@ -16,14 +16,14 @@ export default function Card({
   bodyClassName?: string
 }) {
   return (
-    <section className={`bg-surface border border-line rounded-2xl shadow-card ${className}`}>
+    <section className={`border border-line bg-surface ${className}`}>
       {(title || actions) && (
-        <header className="flex items-start justify-between gap-4 px-5 pt-4">
+        <header className="flex items-start justify-between gap-4 border-b border-line px-4 py-3">
           <div className="min-w-0">
-            {title && <h2 className="font-display text-[15px] font-semibold tracking-tight text-ink">{title}</h2>}
-            {subtitle && <p className="text-[12.5px] text-muted mt-0.5">{subtitle}</p>}
+            {title && <h2 className="font-display text-[14px] font-semibold tracking-tight text-ink">{title}</h2>}
+            {subtitle && <p className="mt-0.5 text-[12px] text-muted">{subtitle}</p>}
           </div>
-          {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
+          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </header>
       )}
       <div className={bodyClassName}>{children}</div>

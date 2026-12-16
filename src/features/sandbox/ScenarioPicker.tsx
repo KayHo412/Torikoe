@@ -9,13 +9,6 @@ const ICONS: Record<string, typeof Sun> = {
   'wifi-off': WifiOff,
   thermometer: Thermometer,
 }
-const BY_ID: Record<string, typeof Sun> = {
-  'normal-afternoon': Sun,
-  'walkway-surge': Users,
-  'extreme-winter': CloudSnow,
-  'combined-peak': Zap,
-  'sensor-failure': WifiOff,
-}
 
 export default function ScenarioPicker({
   presets,
@@ -30,11 +23,11 @@ export default function ScenarioPicker({
 }) {
   const current = presets.find((p) => p.id === selected)
   return (
-    <div className="rounded-xl border border-line bg-surface px-3 py-2 shadow-card">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-faint">Presets</span>
+    <div className="border-b border-line bg-canvas/40 px-3 py-2 sm:px-5">
+      <div className="flex items-center gap-1 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+        <span className="mr-1.5 shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-faint">Presets</span>
         {presets.map((p) => {
-          const Icon = (p.icon && ICONS[p.icon]) || BY_ID[p.id] || FlaskConical
+          const Icon = (p.icon && ICONS[p.icon]) || FlaskConical
           const sel = selected === p.id
           return (
             <button
@@ -43,18 +36,20 @@ export default function ScenarioPicker({
               onClick={() => onSelect(p)}
               aria-pressed={sel}
               title={p.description}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12.5px] font-medium transition-colors ${
-                sel ? 'border-sim bg-sim text-white' : 'border-line bg-white text-ink-2 hover:border-sim/50'
+              className={`inline-flex h-7 shrink-0 items-center gap-1.5 border px-2.5 text-[12px] font-medium transition-colors active:translate-y-px ${
+                sel
+                  ? 'border-sim bg-sim text-white'
+                  : 'border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink'
               }`}
             >
-              <Icon size={14} />
+              <Icon size={12} strokeWidth={1.75} />
               {p.name}
-              {sel && modified && <span className="rounded bg-white/20 px-1 text-[10px]">modified</span>}
+              {sel && modified && <span className="bg-white/20 px-1 font-mono text-[9.5px] uppercase">mod</span>}
             </button>
           )
         })}
       </div>
-      {current && <p className="mt-1.5 text-[11.5px] text-muted">{current.description}</p>}
+      {current && <p className="mt-1 text-[11.5px] text-muted">{current.description}</p>}
     </div>
   )
 }

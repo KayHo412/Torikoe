@@ -4,7 +4,6 @@ export type SensorKind =
   | 'weather_wind'
   | 'weather_wind_chill'
   | 'weather_rain'
-  | 'bus'
   | 'bicycle'
   | 'roadway_pedestrian'
   | 'unknown';
@@ -43,6 +42,7 @@ export interface PedestrianReading {
   sampleCount?: number;
   bucketIso?: string;
   offline?: boolean;
+  simulatedBaseline?: boolean;
 }
 
 export interface WeatherSnapshot {
@@ -54,6 +54,19 @@ export interface WeatherSnapshot {
   tempSensorId?: string;
   windSensorId?: string;
   source: 'reality-twin-csv' | 'sandbox-override' | 'unavailable';
+}
+
+export interface AccessibilityComfortSummary {
+  strollerPassability: 'smooth' | 'caution' | 'difficult';
+  queueComfort: 'comfortable' | 'chilly' | 'harsh';
+  recommendedEntrance: {
+    areaId: string;
+    areaName: string;
+    reason: string;
+  } | null;
+  factors: string[];
+  staffNoticeDraft: string;
+  staffNoticeDraftFi?: string;
 }
 
 export interface DataGap {
@@ -92,8 +105,16 @@ export interface LoadedFileSummary {
   gaps: LoadedFileGap[];
 }
 
+export interface AvailableDateOption {
+  date: string;
+  label: string;
+  slotCount: number;
+}
+
 export interface FullDaySeriesResponse {
   sourceLabel: string;
+  selectedDate?: string;
+  availableDates?: AvailableDateOption[];
   slots: Array<{
     index: number;
     timestamp: string;
@@ -122,10 +143,13 @@ export interface ReplaySlotSummary {
 export interface PedestrianDataSource {
   readonly label: string;
   readonly isSimulated: boolean;
-  getReadings(options?: { at?: string; index?: number }): PedestrianReading[];
-  getWeather?(options?: { at?: string; index?: number }): WeatherSnapshot | null;
-  getAvailableTimestamps?(): string[];
-  getDefaultTimestamp?(): string;
+  getReadings(options?: { at?: string; index?: number; date?: string }): PedestrianReading[];
+  getWeather?(options?: { at?: string; index?: number; date?: string }): WeatherSnapshot | null;
+  getAvailableTimestamps?(date?: string): string[];
+  getDefaultTimestamp?(date?: string): string;
+  getAvailableDates?(): AvailableDateOption[];
+  getDefaultDate?(): string;
+  getLabelForDate?(date?: string): string;
   getLoadedSensors?(): LoadedSensorSummary[];
   reload?(): void;
 }

@@ -60,15 +60,17 @@ export default function DataSourcesView({ onReloaded }: { onReloaded?: () => voi
   const files = sensors?.files ?? []
 
   return (
-    <div className="space-y-5">
-      <div className="grid gap-4 md:grid-cols-3">
+    <div className="space-y-4">
+      <div className="grid divide-y divide-line border border-line bg-surface md:grid-cols-3 md:divide-x md:divide-y-0">
         {EXPLAIN.map(({ Icon, title, cls, body }) => (
-          <div key={title} className="rounded-2xl border border-line bg-surface p-5 shadow-card">
-            <span className={`grid h-9 w-9 place-items-center rounded-xl ${cls}`}>
-              <Icon size={17} />
-            </span>
-            <h3 className="mt-3 font-display text-[15px] font-semibold">{title}</h3>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{body}</p>
+          <div key={title} className="p-4">
+            <div className="flex items-center gap-2">
+              <span className={`grid h-6 w-6 place-items-center border border-line ${cls}`}>
+                <Icon size={13} strokeWidth={1.8} />
+              </span>
+              <h3 className="font-display text-[13.5px] font-semibold">{title}</h3>
+            </div>
+            <p className="mt-2 text-[12px] leading-relaxed text-muted">{body}</p>
           </div>
         ))}
       </div>
@@ -83,13 +85,13 @@ export default function DataSourcesView({ onReloaded }: { onReloaded?: () => voi
               type="button"
               onClick={reload}
               disabled={reloading}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-forest-600 px-3 py-1.5 text-[12.5px] font-semibold text-white hover:bg-forest-700 disabled:opacity-60"
+              className="inline-flex h-7 items-center gap-1.5 border border-forest-600 bg-forest-600 px-2.5 text-[12px] font-semibold text-white hover:bg-forest-700 active:translate-y-px disabled:opacity-60"
             >
-              <RefreshCw size={13} className={reloading ? 'animate-spin' : ''} /> Reload CSVs
+              <RefreshCw size={12} className={reloading ? 'animate-spin' : ''} /> Reload CSVs
             </button>
           </>
         }
-        bodyClassName="p-0 pt-3"
+        bodyClassName="p-0"
       >
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[12.5px]">
@@ -118,7 +120,7 @@ export default function DataSourcesView({ onReloaded }: { onReloaded?: () => voi
                       <td className="px-3 py-3">
                         <span className="flex flex-wrap gap-1">
                           {(f.sensorIds ?? []).map((s) => (
-                            <span key={s} className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-ink-2">
+                            <span key={s} className="border border-line bg-canvas px-1.5 py-0.5 font-mono text-[10.5px] text-ink-2">
                               {s}
                             </span>
                           ))}
@@ -188,7 +190,7 @@ export default function DataSourcesView({ onReloaded }: { onReloaded?: () => voi
         </ul>
       </Card>
 
-      {toast && <div className="fixed bottom-6 right-6 z-50 rounded-xl bg-ink px-4 py-2.5 text-[13px] font-medium text-white shadow-lift">{toast}</div>}
+      {toast && <div className="fixed bottom-6 right-6 z-50 border border-ink bg-ink px-4 py-2 font-mono text-[12px] font-medium text-white">{toast}</div>}
     </div>
   )
 }

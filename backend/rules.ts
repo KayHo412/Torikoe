@@ -1,5 +1,10 @@
 import { lookupByAreaId } from './data-sources/sensor-registry.js';
-import type { MapSlot, PedestrianReading, WeatherSnapshot } from './data-sources/types.js';
+import type {
+  AccessibilityComfortSummary,
+  MapSlot,
+  PedestrianReading,
+  WeatherSnapshot,
+} from './data-sources/types.js';
 import { isRising, MIN_BASELINE_FOR_RISE, RISING_THRESHOLD_PERCENT } from './rising-rule.js';
 
 export type AlertSeverity = 'info' | 'medium' | 'high';
@@ -31,6 +36,7 @@ export interface EvaluatedArea {
   rising: boolean;
   offline: boolean;
   sampleCount: number;
+  simulatedBaseline?: boolean;
   projection: AreaProjection;
 }
 
@@ -47,6 +53,9 @@ export interface OperationalAlert {
   timestamp: string;
   acknowledged: boolean;
   resolved: boolean;
+  acknowledgedAt?: string | null;
+  resolvedAt?: string | null;
+  resolutionNote?: string | null;
 }
 
 export interface OperationalAdvisory {
@@ -71,6 +80,7 @@ export interface EvaluationResult {
   alerts: OperationalAlert[];
   advisories: OperationalAdvisory[];
   weather: WeatherSnapshot | null;
+  accessibility: AccessibilityComfortSummary;
   rule: string;
   rulePercent: number;
 }
@@ -108,6 +118,17 @@ export function projectNextIntervals(readings: number[], offline = false): AreaP
     willTriggerNextInterval: isRising(latest, in15Min),
     method: 'damped-linear-heuristic',
   };
+}
+
+const ALERT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function formatAlertDatePrefix(bucketIso?: string): string | null {
+  if (!bucketIso) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(bucketIso);
+  if (!match) return null;
+  const month = ALERT_MONTHS[Number(match[2]) - 1];
+  const day = Number(match[3]);
+  return month ? `${day} ${month}` : null;
 }
 
 function buildStewardRecommendation(area: EvaluatedArea, weather: WeatherSnapshot | null): string {
@@ -220,6 +241,108 @@ export function evaluateWeatherAdvisories(
   return advisories;
 }
 
+export function evaluateAccessibilityComfort(
+  areas: EvaluatedArea[],
+  weather: WeatherSnapshot | null,
+): AccessibilityComfortSummary {
+  const onlineAreas = areas.filter((a) => !a.offline);
+  const risingAreas = onlineAreas.filter((a) => a.rising);
+  const temp = weather?.temperatureC ?? null;
+  const wind = weather?.windSpeedMs ?? null;
+  const chill = weather?.windChillC ?? temp;
+  const freezeThaw = temp !== null && temp >= -3 && temp <= 2;
+
+  const factors: string[] = [];
+  if (risingAreas.length > 0) {
+    factors.push(`${risingAreas.length} rising entrance${risingAreas.length > 1 ? 's' : ''} (${risingAreas.map((a) => a.name).join(', ')})`);
+  }
+  if (freezeThaw) {
+    factors.push(`Freeze-thaw surface risk (${temp}°C — packed snow/slush)`);
+  }
+  if (chill !== null && chill <= -12) {
+    factors.push(`Harsh wind chill (${chill}°C)`);
+  } else if (wind !== null && wind >= 6) {
+    factors.push(`Brisk wind (${wind} m/s)`);
+  }
+  if (factors.length === 0) {
+    factors.push('Entrances calm and winter surfaces within normal range');
+  }
+
+  let strollerPassability: 'smooth' | 'caution' | 'difficult' = 'smooth';
+  if ((freezeThaw && risingAreas.length > 0) || risingAreas.length >= 2) {
+    strollerPassability = 'difficult';
+  } else if (risingAreas.length === 1 || freezeThaw || (wind !== null && wind >= 8)) {
+    strollerPassability = 'caution';
+  }
+
+  let queueComfort: 'comfortable' | 'chilly' | 'harsh' = 'comfortable';
+  if ((chill !== null && chill <= -12) || (wind !== null && wind >= 8)) {
+    queueComfort = 'harsh';
+  } else if ((chill !== null && chill <= -5) || (wind !== null && wind >= 5)) {
+    queueComfort = 'chilly';
+  }
+
+  const nonRising = onlineAreas.filter((a) => !a.rising);
+  const candidates = nonRising.length > 0 ? nonRising : onlineAreas;
+  const calmest = [...candidates].sort((a, b) => a.latestCount - b.latestCount)[0] ?? null;
+
+  const recommendedEntrance = calmest
+    ? {
+        areaId: calmest.id,
+        areaName: calmest.name,
+        reason: calmest.rising
+          ? `Lowest traffic among active entrances (${calmest.latestCount} / 15 min).`
+          : `Calmest monitored entrance (${calmest.latestCount} / 15 min) with smoother stroller/wheelchair passage.`,
+      }
+    : null;
+
+  const FI_ENTRANCE_NAME: Record<string, string> = {
+    'northwest-entrance': 'Luoteissisäänkäynti (Kauppakatu)',
+    'northeast-entrance': 'Koillissisäänkäynti (Vanha kirkko)',
+    'southeast-entrance': 'Kaakkoissisäänkäynti (Hämeenkatu)',
+    'southwest-entrance': 'Lounaissisäänkäynti (Raatihuone)',
+  };
+  const toFiName = (areaId: string, fallback: string) => FI_ENTRANCE_NAME[areaId] ?? fallback;
+
+  const noticeParts: string[] = [];
+  const noticePartsFi: string[] = [];
+  if (recommendedEntrance) {
+    noticeParts.push(`For smoother entry with strollers or mobility aids, please use ${recommendedEntrance.areaName}.`);
+    noticePartsFi.push(
+      `Sujuvin kulku lastenvaunuilla ja apuvälineillä: ${toFiName(recommendedEntrance.areaId, recommendedEntrance.areaName)}.`,
+    );
+  }
+  if (risingAreas.length > 0) {
+    noticeParts.push(`${risingAreas.map((a) => a.name).join(' and ')} ${risingAreas.length > 1 ? 'are' : 'is'} currently busy.`);
+    const fiBusy = risingAreas.map((a) => toFiName(a.id, a.name));
+    noticePartsFi.push(
+      risingAreas.length > 1
+        ? `${fiBusy.join(' ja ')} ovat tällä hetkellä ruuhkaisia.`
+        : `${fiBusy[0]} on tällä hetkellä ruuhkainen.`,
+    );
+  }
+  if (freezeThaw) {
+    noticeParts.push(`Watch for slippery slush patches (${temp}°C) — gritting teams notified.`);
+    noticePartsFi.push(`Varo liukkaita loska- ja jääkohtia (${temp} °C) — hiekoitustiimi on kutsuttu paikalle.`);
+  } else if (queueComfort === 'harsh') {
+    noticeParts.push(`Cold wind chill (${chill}°C) — sheltered warm-up areas are open by Glögi Restaurant & Donut Café.`);
+    noticePartsFi.push(`Kova pakkasviima (tuntuu ${chill} °C) — suojaisia lämmittelypaikkoja löytyy Glögiravintolan ja Munkkikahvilan yhteydestä.`);
+  }
+  if (noticeParts.length === 0) {
+    noticeParts.push('All monitored Joulutori entrances are flowing smoothly right now.');
+    noticePartsFi.push('Kaikki seuratut Joulutorin sisäänkäynnit vetävät tällä hetkellä sujuvasti.');
+  }
+
+  return {
+    strollerPassability,
+    queueComfort,
+    recommendedEntrance,
+    factors,
+    staffNoticeDraft: noticeParts.join(' '),
+    staffNoticeDraftFi: noticePartsFi.join(' '),
+  };
+}
+
 export function evaluateSnapshot(
   readings: PedestrianReading[],
   weather: WeatherSnapshot | null,
@@ -270,6 +393,7 @@ export function evaluateSnapshot(
       rising,
       offline,
       sampleCount,
+      simulatedBaseline: latestReading.simulatedBaseline,
       projection,
     };
     areas.push(area);
@@ -286,8 +410,14 @@ export function evaluateSnapshot(
       });
     } else if (rising) {
       const state = getAlertState(areaId);
+      const isoDate = latestReading.bucketIso?.slice(0, 10);
+      const shortDate = formatAlertDatePrefix(latestReading.bucketIso);
+      const alertId = isoDate && /^\d{4}-\d{2}-\d{2}$/.test(isoDate)
+        ? `${areaId}@${isoDate}_${latestReading.timestamp}`
+        : `${areaId}@${latestReading.timestamp}`;
+      const displayTs = shortDate ? `${shortDate} ${latestReading.timestamp}` : latestReading.timestamp;
       alerts.push({
-        id: `${areaId}@${latestReading.timestamp}`,
+        id: alertId,
         areaId,
         areaName: area.name,
         severity: harshWeather || changePercent >= 45 ? 'high' : 'medium',
@@ -296,7 +426,7 @@ export function evaluateSnapshot(
         latestCount: latest,
         previousCount: previous,
         changePercent,
-        timestamp: latestReading.timestamp,
+        timestamp: displayTs,
         acknowledged: state.acknowledged,
         resolved: state.resolved,
       });
@@ -305,7 +435,9 @@ export function evaluateSnapshot(
 
   const risingAreas = areas.filter((a) => a.rising);
   const latestTotal = areas.reduce((sum, a) => sum + (a.offline ? 0 : a.latestCount), 0);
+
   advisories.push(...evaluateWeatherAdvisories(weather, risingAreas, latestTotal));
+  const accessibility = evaluateAccessibilityComfort(areas, weather);
 
   return {
     timestamps,
@@ -314,6 +446,7 @@ export function evaluateSnapshot(
     alerts,
     advisories,
     weather,
+    accessibility,
     rule: `Flag an area when its latest 15-minute sample is at least ${RISING_THRESHOLD_PERCENT}% above the preceding sample (baseline ≥ ${MIN_BASELINE_FOR_RISE} people) and sensor signal is healthy.`,
     rulePercent: RISING_THRESHOLD_PERCENT,
   };

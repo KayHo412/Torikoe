@@ -25,6 +25,7 @@ export interface EvaluatedArea {
   rising: boolean
   offline: boolean
   sampleCount: number
+  simulatedBaseline?: boolean
   projection: {
     in15Min: number
     in30Min: number
@@ -47,16 +48,37 @@ export interface OperationalAlert {
   timestamp: string
   acknowledged: boolean
   resolved: boolean
+  acknowledgedAt?: string | null
+  resolvedAt?: string | null
+  resolutionNote?: string | null
 }
 
 export interface OperationalAdvisory {
   id: string
-  category: 'weather-cold' | 'weather-wind' | 'weather-freeze-thaw' | 'combined-weather-surge' | 'sensor-health'
+  category:
+    | 'weather-cold'
+    | 'weather-wind'
+    | 'weather-freeze-thaw'
+    | 'combined-weather-surge'
+    | 'sensor-health'
   severity: Severity
   title: string
   reason: string
   recommendation: string
   areaId?: string
+}
+
+export interface AccessibilityComfortSummary {
+  strollerPassability: 'smooth' | 'caution' | 'difficult'
+  queueComfort: 'comfortable' | 'chilly' | 'harsh'
+  recommendedEntrance: {
+    areaId: string
+    areaName: string
+    reason: string
+  } | null
+  factors: string[]
+  staffNoticeDraft: string
+  staffNoticeDraftFi?: string
 }
 
 export interface WeatherSnapshot {
@@ -70,7 +92,15 @@ export interface WeatherSnapshot {
   source: 'reality-twin-csv' | 'sandbox-override' | 'unavailable'
 }
 
+export interface AvailableDateOption {
+  date: string
+  label: string
+  slotCount: number
+}
+
 export interface ReplayInfo {
+  selectedDate?: string
+  availableDates?: AvailableDateOption[]
   currentTimestamp: string
   currentIndex: number
   totalSlots: number
@@ -90,6 +120,7 @@ export interface DashboardResponse {
   alerts: OperationalAlert[]
   advisories: OperationalAdvisory[]
   weather: WeatherSnapshot | null
+  accessibility?: AccessibilityComfortSummary | null
   replay: ReplayInfo
   generatedAt: string
 }
@@ -107,6 +138,8 @@ export interface TimelineSlot {
 
 export interface TimelineResponse {
   sourceLabel: string
+  selectedDate?: string
+  availableDates?: AvailableDateOption[]
   defaultTimestamp: string
   surgeTimestamps: string[]
   slots: TimelineSlot[]
@@ -115,6 +148,7 @@ export interface TimelineResponse {
 export type AlertAction = 'acknowledge' | 'resolve' | 'reset'
 
 export interface AreaOverride {
+  targetCount?: number
   deltaPeople?: number
   multiplier?: number
   forceOffline?: boolean
@@ -125,19 +159,16 @@ export interface WeatherOverride {
   windSpeedMs?: number
 }
 
-// Assumed shape — not fully specified in the contract.
 export interface SandboxPreset {
   id: string
   name: string
   description: string
-  baseTimestamp?: string
   areaOverrides?: Record<string, AreaOverride>
   weatherOverrides?: WeatherOverride
   icon?: string
 }
 
 export interface SimulateRequest {
-  baseTimestamp: string
   presetId?: string
   areaOverrides?: Record<string, AreaOverride>
   weatherOverrides?: WeatherOverride
@@ -155,7 +186,6 @@ export interface BaselineComparison {
 
 export interface SimulateResponse extends Omit<DashboardResponse, 'replay'> {
   presetApplied?: string | null
-  baseTimestamp: string
   baselineComparison: BaselineComparison
 }
 
@@ -175,6 +205,8 @@ export interface SensorsResponse {
 
 export interface SeriesResponse {
   sourceLabel: string
+  selectedDate?: string
+  availableDates?: AvailableDateOption[]
   slots: Array<{
     index: number
     timestamp: string

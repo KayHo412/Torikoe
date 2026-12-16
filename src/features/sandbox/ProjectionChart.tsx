@@ -1,7 +1,7 @@
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { TrendingUp } from 'lucide-react'
 import type { EvaluatedArea } from '../../api/types'
 import { addMinutes, corridorColors, fmt, isCorridor } from '../../lib/format'
-import SourceTag from '../../components/ui/SourceTag'
 
 export default function ProjectionChart({ areas, timestamps }: { areas: EvaluatedArea[]; timestamps: string[] }) {
   const corridors = areas.filter(isCorridor)
@@ -25,32 +25,32 @@ export default function ProjectionChart({ areas, timestamps }: { areas: Evaluate
   ]
 
   return (
-    <section className="rounded-xl border border-line bg-surface p-4 shadow-card">
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <h2 className="font-display text-[14px] font-semibold">15- & 30-min trend projection</h2>
-        <SourceTag source="modelled" />
-        <span className="text-[11px] text-muted">Transparent damped-linear trend heuristic, not ML.</span>
+    <section className="bg-surface">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5 sm:px-5">
+        <TrendingUp size={14} strokeWidth={1.75} className="text-muted" />
+        <h2 className="font-display text-[13px] font-semibold">Short-term momentum (+15 / +30m)</h2>
+        <span className="ml-auto font-mono text-[10.5px] text-faint">Damped linear heuristic (not ML forecast)</span>
       </div>
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_310px]">
+      <div className="grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_310px]">
         <div className="h-[180px]">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={rows} margin={{ top: 16, right: 10, left: -14, bottom: 0 }}>
-              <CartesianGrid stroke="#eeebe4" vertical={false} />
-              <XAxis dataKey="ts" tick={{ fontSize: 10.5, fill: '#9a9f9b' }} tickLine={false} axisLine={{ stroke: '#e6e3dc' }} />
-              <YAxis tick={{ fontSize: 10.5, fill: '#9a9f9b' }} tickLine={false} axisLine={false} width={42} />
-              <ReferenceLine x={last} stroke="#4b5a8c" strokeDasharray="2 3" label={{ value: 'now', position: 'top', fontSize: 10, fill: '#4b5a8c' }} />
+              <CartesianGrid stroke="#ece9e1" vertical={false} />
+              <XAxis dataKey="ts" tick={{ fontSize: 10.5, fill: '#8f9591' }} tickLine={false} axisLine={{ stroke: '#dfdcd4' }} />
+              <YAxis tick={{ fontSize: 10.5, fill: '#8f9591' }} tickLine={false} axisLine={false} width={42} />
+              <ReferenceLine x={last} stroke="#344675" strokeDasharray="2 3" label={{ value: 'now', position: 'top', fontSize: 10, fill: '#344675' }} />
               <Tooltip
                 content={({ active, label }) => {
                   const r = active ? rows.find((x) => x.ts === label) : null
                   if (!r) return null
                   return (
-                    <div className="rounded-lg border border-line bg-white p-2.5 text-[11.5px] shadow-lift">
-                      <div className="mb-1 font-semibold tnum">{label}</div>
+                    <div className="border border-line-strong bg-white p-2.5 text-[11.5px]">
+                      <div className="mb-1 font-mono font-semibold tnum">{label}</div>
                       {corridors.map((a) => (
                         <div key={a.id} className="flex items-center gap-2">
-                          <span className="h-2 w-2 rounded-full" style={{ background: colors[a.id] }} />
+                          <span className="h-2 w-2" style={{ background: colors[a.id] }} />
                           <span className="flex-1">{a.name}</span>
-                          <span className="font-semibold tnum">{fmt((r[a.id] ?? r[`${a.id}_p`]) as number | null)}</span>
+                          <span className="font-mono font-semibold tnum">{fmt((r[a.id] ?? r[`${a.id}_p`]) as number | null)}</span>
                         </div>
                       ))}
                     </div>
@@ -65,9 +65,9 @@ export default function ProjectionChart({ areas, timestamps }: { areas: Evaluate
           </ResponsiveContainer>
         </div>
         <table className="w-full self-start text-[12px]">
-          <thead className="text-[10.5px] uppercase tracking-wide text-faint">
+          <thead className="font-mono text-[10px] uppercase tracking-wide text-faint">
             <tr>
-              <th className="pb-1.5 pr-2 text-left font-semibold">Corridor</th>
+              <th className="pb-1.5 pr-2 text-left font-semibold">Entrance</th>
               <th className="pb-1.5 pl-2.5 text-right font-semibold whitespace-nowrap">Now</th>
               <th className="pb-1.5 pl-2.5 text-right font-semibold whitespace-nowrap">+15</th>
               <th className="pb-1.5 pl-2.5 text-right font-semibold whitespace-nowrap">+30</th>
@@ -78,19 +78,15 @@ export default function ProjectionChart({ areas, timestamps }: { areas: Evaluate
               <tr key={a.id} className="border-t border-line">
                 <td className="max-w-[165px] py-1.5 pr-2">
                   <span className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: colors[a.id] }} />
-                    <span className="truncate">{a.name}</span>
+                    <span className="h-2 w-2 shrink-0" style={{ background: colors[a.id] }} />
+                    <span className="truncate font-medium text-ink-2">{a.name}</span>
                   </span>
                 </td>
-                {a.offline ? (
-                  <td colSpan={3} className="py-1.5 pl-2.5 text-right text-[11px] font-semibold text-muted whitespace-nowrap">sensor offline</td>
-                ) : (
-                  <>
-                    <td className="py-1.5 pl-2.5 text-right tnum whitespace-nowrap">{fmt(a.latestCount)}</td>
-                    <td className={`py-1.5 pl-2.5 text-right font-semibold tnum whitespace-nowrap ${a.projection.willTriggerNextInterval ? 'text-warn-ink' : ''}`}>{fmt(a.projection.in15Min)}</td>
-                    <td className="py-1.5 pl-2.5 text-right tnum text-muted whitespace-nowrap">{fmt(a.projection.in30Min)}</td>
-                  </>
-                )}
+                <td className="py-1.5 pl-2.5 text-right font-mono tnum whitespace-nowrap">{a.offline ? '—' : fmt(a.latestCount)}</td>
+                <td className={`py-1.5 pl-2.5 text-right font-mono font-semibold tnum whitespace-nowrap ${a.projection.willTriggerNextInterval ? 'text-warn-ink' : ''}`}>
+                  {a.offline ? '—' : fmt(a.projection.in15Min)}
+                </td>
+                <td className="py-1.5 pl-2.5 text-right font-mono tnum text-muted whitespace-nowrap">{a.offline ? '—' : fmt(a.projection.in30Min)}</td>
               </tr>
             ))}
           </tbody>

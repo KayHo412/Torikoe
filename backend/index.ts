@@ -2,7 +2,8 @@ import express from 'express';
 import { RealityTwinCsvDataSource } from './data-sources/reality-twin-csv.js';
 import { SimulatedPedestrianDataSource } from './data-sources/simulator.js';
 import type { PedestrianDataSource, ReplaySlotSummary } from './data-sources/types.js';
-import { evaluateSnapshot, type AlertActionState } from './rules.js';
+import { IncidentStore } from './db.js';
+import { evaluateSnapshot } from './rules.js';
 import { runSandboxSimulation, SANDBOX_PRESETS, type SimulationRequest } from './sandbox.js';
 
 function createApi() {
@@ -11,9 +12,7 @@ function createApi() {
 
   const csvSource = new RealityTwinCsvDataSource();
   const simulatedSource = new SimulatedPedestrianDataSource();
-
-  // Alert state keyed by `${timestamp}::${areaId}` so staff actions stay scoped to each replay slot
-  const alertStates = new Map<string, AlertActionState>();
+  const incidentStore = new IncidentStore();
 
   function selectSource(sourceParam?: string): PedestrianDataSource {
     if (sourceParam === 'simulated' || !csvSource.hasPedestrianData()) {
@@ -22,55 +21,61 @@ function createApi() {
     return csvSource;
   }
 
-  function stateKey(slotKey: string, areaId: string): string {
-    return `${slotKey}::${areaId}`;
-  }
-
-  function stateFor(slotKey: string, areaId: string): AlertActionState {
-    const key = stateKey(slotKey, areaId);
-    let state = alertStates.get(key);
-    if (!state) {
-      state = { acknowledged: false, resolved: false };
-      alertStates.set(key, state);
-    }
-    return state;
-  }
-
   function parseReplayQuery(query: Record<string, unknown>): {
     at?: string;
     index?: number;
+    date?: string;
     source?: string;
   } {
     const at = typeof query.at === 'string' && query.at.trim() ? query.at.trim() : undefined;
     const rawIndex = typeof query.index === 'string' ? Number(query.index) : undefined;
     const index = rawIndex !== undefined && Number.isInteger(rawIndex) ? rawIndex : undefined;
+    const date = typeof query.date === 'string' && query.date.trim() ? query.date.trim() : undefined;
     const source = typeof query.source === 'string' ? query.source.trim() : undefined;
-    return { at, index, source };
+    return { at, index, date, source };
   }
 
-  function buildDashboard(options?: { at?: string; index?: number; source?: string }) {
+  function buildDashboard(options?: { at?: string; index?: number; date?: string; source?: string }) {
     const activeSource = selectSource(options?.source);
-    const readings = activeSource.getReadings({ at: options?.at, index: options?.index });
-    const weather = activeSource.getWeather ? activeSource.getWeather({ at: options?.at, index: options?.index }) : null;
-    const availableTimestamps = activeSource.getAvailableTimestamps?.() ?? [];
+    const availableDates = activeSource.getAvailableDates?.() ?? [];
+    const selectedDate =
+      options?.date && availableDates.some((d) => d.date === options.date)
+        ? options.date
+        : activeSource.getDefaultDate?.();
+    const readings = activeSource.getReadings({ at: options?.at, index: options?.index, date: selectedDate });
+    const weather = activeSource.getWeather
+      ? activeSource.getWeather({ at: options?.at, index: options?.index, date: selectedDate })
+      : null;
+    const availableTimestamps = activeSource.getAvailableTimestamps?.(selectedDate) ?? [];
     const currentTimestamp =
-      readings.at(-1)?.timestamp ?? activeSource.getDefaultTimestamp?.() ?? 'latest';
+      readings.at(-1)?.timestamp ?? activeSource.getDefaultTimestamp?.(selectedDate) ?? 'latest';
 
-    const evaluated = evaluateSnapshot(readings, weather, (areaId) => stateFor(currentTimestamp, areaId));
+    const noState = () => ({ acknowledged: false, resolved: false });
+    const evaluated = evaluateSnapshot(readings, weather, noState);
+
+    // Record any newly detected surge into the persistent SQLite incident database.
+    // Open incidents remain open across later timestamps until staff explicitly click Resolve.
+    for (const alert of evaluated.alerts) {
+      incidentStore.upsertDetected(alert);
+    }
+    const persistentAlerts = incidentStore.listAll();
     const currentIndex = availableTimestamps.indexOf(currentTimestamp);
 
     return {
-      sourceLabel: activeSource.label,
+      sourceLabel: activeSource.getLabelForDate?.(selectedDate) ?? activeSource.label,
       isSimulated: activeSource.isSimulated,
       rule: evaluated.rule,
       rulePercent: evaluated.rulePercent,
       timestamps: evaluated.timestamps,
       areas: evaluated.areas,
       latestTotal: evaluated.latestTotal,
-      alerts: evaluated.alerts,
+      alerts: persistentAlerts,
       advisories: evaluated.advisories,
       weather: evaluated.weather,
+      accessibility: evaluated.accessibility,
       replay: {
+        selectedDate,
+        availableDates,
         currentTimestamp,
         currentIndex: currentIndex >= 0 ? currentIndex : 0,
         totalSlots: availableTimestamps.length,
@@ -97,7 +102,8 @@ function createApi() {
     response.json(buildDashboard(opts));
   });
 
-  app.get('/api/series', (_request, response) => {
+  app.get('/api/series', (request, response) => {
+    const opts = parseReplayQuery(request.query as Record<string, unknown>);
     if (!csvSource.hasPedestrianData()) {
       const readings = simulatedSource.getReadings();
       const timestamps = Array.from(new Set(readings.map((r) => r.timestamp)));
@@ -125,13 +131,16 @@ function createApi() {
       return;
     }
 
-    response.json(csvSource.getFullDaySeries());
+    response.json(csvSource.getFullDaySeries(opts.date));
   });
 
-  app.get('/api/timeline', (_request, response) => {
+  app.get('/api/timeline', (request, response) => {
+    const opts = parseReplayQuery(request.query as Record<string, unknown>);
     if (!csvSource.hasPedestrianData()) {
       response.json({
         sourceLabel: simulatedSource.label,
+        selectedDate: undefined,
+        availableDates: [],
         defaultTimestamp: '10:30',
         surgeTimestamps: [],
         slots: [],
@@ -139,11 +148,17 @@ function createApi() {
       return;
     }
 
-    const buckets = csvSource.getAvailableBuckets();
+    const availableDates = csvSource.getAvailableDates();
+    const selectedDate =
+      opts.date && availableDates.some((d) => d.date === opts.date)
+        ? opts.date
+        : csvSource.getDefaultDate();
+
+    const buckets = csvSource.getAvailableBuckets(selectedDate);
     const noState = () => ({ acknowledged: false, resolved: false });
     const slots: ReplaySlotSummary[] = buckets.map((bucket) => {
-      const readings = csvSource.getReadings({ index: bucket.index });
-      const weather = csvSource.getWeather({ index: bucket.index });
+      const readings = csvSource.getReadings({ index: bucket.index, date: selectedDate });
+      const weather = csvSource.getWeather({ index: bucket.index, date: selectedDate });
       const evaluated = evaluateSnapshot(readings, weather, noState);
       return {
         index: bucket.index,
@@ -158,7 +173,7 @@ function createApi() {
     });
 
     // Keep only the first slot of each contiguous rising run, capped to 6 (always preserving defaultTimestamp if surging)
-    const defaultTimestamp = csvSource.getDefaultTimestamp();
+    const defaultTimestamp = csvSource.getDefaultTimestamp(selectedDate);
     const runStarts: ReplaySlotSummary[] = [];
     for (let i = 0; i < slots.length; i += 1) {
       if (slots[i].alertCount > 0 && (i === 0 || slots[i - 1].alertCount === 0)) {
@@ -178,47 +193,54 @@ function createApi() {
     }
 
     response.json({
-      sourceLabel: csvSource.label,
+      sourceLabel: csvSource.getLabelForDate(selectedDate),
+      selectedDate,
+      availableDates,
       defaultTimestamp,
       surgeTimestamps,
       slots,
     });
   });
 
-  app.post('/api/alerts/:areaId/:action', (request, response) => {
-    const { areaId, action } = request.params;
+  app.get('/api/incidents', (_request, response) => {
+    response.json({ incidents: incidentStore.listAll() });
+  });
+
+  app.get('/api/incidents/export.csv', (_request, response) => {
+    const csv = incidentStore.exportCsv();
+    response.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    response.setHeader('Content-Disposition', 'attachment; filename="torikoe-shift-report.csv"');
+    response.send(csv);
+  });
+
+  app.delete('/api/incidents', (request, response) => {
+    incidentStore.clearAll();
     const opts = parseReplayQuery(request.query as Record<string, unknown>);
-    const dashboard = buildDashboard(opts);
-    const slotKey = dashboard.replay.currentTimestamp;
+    response.json(buildDashboard(opts));
+  });
 
-    if (action === 'reset') {
-      alertStates.delete(stateKey(slotKey, areaId));
-      response.json(buildDashboard(opts));
-      return;
-    }
+  app.post('/api/alerts/:id/:action', (request, response) => {
+    const { id, action } = request.params;
+    const opts = parseReplayQuery(request.query as Record<string, unknown>);
+    const body = (request.body ?? {}) as { note?: unknown };
+    const note = typeof body.note === 'string' ? body.note : null;
 
-    const currentAlert = dashboard.alerts.find((alert) => alert.areaId === areaId);
-    if (!currentAlert) {
-      response.status(404).json({
+    if (action !== 'acknowledge' && action !== 'resolve' && action !== 'reset') {
+      response.status(400).json({
         error: {
-          code: 'ALERT_NOT_FOUND',
-          message: 'Alert not found for this area and timestamp',
+          code: 'INVALID_ACTION',
+          message: 'Unsupported alert action (use acknowledge, resolve, or reset)',
         },
       });
       return;
     }
 
-    if (action === 'acknowledge') {
-      stateFor(slotKey, areaId).acknowledged = true;
-    } else if (action === 'resolve') {
-      const state = stateFor(slotKey, areaId);
-      state.acknowledged = true;
-      state.resolved = true;
-    } else {
-      response.status(400).json({
+    const updated = incidentStore.updateStatus(id, action, note);
+    if (!updated) {
+      response.status(404).json({
         error: {
-          code: 'INVALID_ACTION',
-          message: 'Unsupported alert action (use acknowledge, resolve, or reset)',
+          code: 'ALERT_NOT_FOUND',
+          message: 'Incident not found in database',
         },
       });
       return;
@@ -233,17 +255,7 @@ function createApi() {
 
   app.post('/api/simulate', (request, response) => {
     const body = (request.body ?? {}) as SimulationRequest;
-    const preset = body.presetId
-      ? SANDBOX_PRESETS.find((p) => p.id === body.presetId)
-      : undefined;
-
-    const requestedAt = body.baseTimestamp ?? preset?.baseTimestamp ?? '15:30';
-    const activeSource = selectSource();
-    const baseReadings = activeSource.getReadings({ at: requestedAt });
-    const baseWeather = activeSource.getWeather ? activeSource.getWeather({ at: requestedAt }) : null;
-    const resolvedTimestamp = baseReadings.at(-1)?.timestamp ?? requestedAt;
-
-    const result = runSandboxSimulation(baseReadings, baseWeather, body, resolvedTimestamp);
+    const result = runSandboxSimulation(body);
     response.json({
       ...result,
       generatedAt: new Date().toISOString(),

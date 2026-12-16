@@ -13,8 +13,9 @@ export function formatDate(iso?: string) {
 }
 
 export const addMinutes = (ts: string, mins: number) => {
-  const [h, m] = ts.split(':').map(Number)
-  const t = h * 60 + m + mins
+  const match = /^(\d{1,2}):(\d{2})$/.exec(ts.trim())
+  if (!match) return `T+${mins}m`
+  const t = Number(match[1]) * 60 + Number(match[2]) + mins
   return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
 }
 

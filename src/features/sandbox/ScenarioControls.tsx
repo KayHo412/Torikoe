@@ -1,7 +1,6 @@
 import { RotateCcw, Thermometer, Users, Wind } from 'lucide-react'
-import type { AreaOverride, EvaluatedArea, WeatherOverride, WeatherSnapshot } from '../../api/types'
-import { fmt1, signed } from '../../lib/format'
-import SourceTag from '../../components/ui/SourceTag'
+import type { AreaOverride, EvaluatedArea, WeatherOverride } from '../../api/types'
+import { fmt1 } from '../../lib/format'
 
 function Range({ value, min, max, step, onChange, label }: { value: number; min: number; max: number; step: number; onChange: (v: number) => void; label: string }) {
   return (
@@ -25,12 +24,7 @@ export default function ScenarioControls({
   onAreaOverride,
   weatherOverrides,
   onWeather,
-  baselineWeather,
-  simWindChill,
   onReset,
-  baseTimestamp,
-  timestamps,
-  onBaseTimestamp,
   focused,
   onFocus,
 }: {
@@ -39,63 +33,62 @@ export default function ScenarioControls({
   onAreaOverride: (id: string, o: AreaOverride) => void
   weatherOverrides: WeatherOverride
   onWeather: (w: WeatherOverride) => void
-  baselineWeather: WeatherSnapshot | null
-  simWindChill: number | null
   onReset: () => void
-  baseTimestamp: string
-  timestamps: string[]
-  onBaseTimestamp: (ts: string) => void
   focused: string | null
   onFocus: (id: string) => void
 }) {
-  const temp = weatherOverrides.temperatureC ?? baselineWeather?.temperatureC ?? -8
-  const wind = weatherOverrides.windSpeedMs ?? baselineWeather?.windSpeedMs ?? 4
+  const temp = weatherOverrides.temperatureC ?? -4
+  const wind = weatherOverrides.windSpeedMs ?? 2
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11.5px] text-muted">Start from real data at</span>
-        <select value={baseTimestamp} onChange={(e) => onBaseTimestamp(e.target.value)} className="rounded-md border border-line bg-white px-2 py-1 text-[12.5px] font-semibold tnum">
-          {timestamps.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div>
-        <div className="mb-1.5 flex items-center justify-between">
-          <h3 className="flex items-center gap-1.5 text-[12px] font-semibold">
-            <Users size={13} className="text-sim" /> Corridor pedestrians
+    <div className="divide-y divide-line">
+      <div className="px-4 py-3">
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase leading-none tracking-[0.06em] text-muted">
+            <Users size={12} className="text-sim" /> Entrances
           </h3>
-          <span className="text-[10px] text-faint">−50 … +150 / 15 min</span>
+          <span className="font-mono text-[10px] leading-none text-faint">0–300 /15m</span>
         </div>
-        <div className="space-y-1.5">
+        <div className="space-y-3">
           {corridors.map((c) => {
             const o = areaOverrides[c.id] ?? {}
-            const d = o.deltaPeople ?? 0
+            const isOffline = Boolean(o.forceOffline)
+            const count = isOffline ? 0 : (o.targetCount ?? c.latestCount ?? 80)
+            const high = !isOffline && count >= 100
             return (
               <div
                 key={c.id}
                 onMouseEnter={() => onFocus(c.id)}
-                className={`rounded-lg border px-2.5 py-1.5 transition-colors ${focused === c.id ? 'border-sim/40 bg-sim-soft/60' : 'border-line bg-white'} ${o.forceOffline ? 'opacity-70' : ''}`}
+                className={`transition-opacity ${isOffline ? 'opacity-60' : ''}`}
               >
-                <div className="flex items-center gap-2">
-                  <span className="flex-1 truncate text-[12px] font-medium text-ink-2">{c.name}</span>
-                  <span className={`text-[12px] font-semibold tnum ${d ? 'text-sim-ink' : 'text-faint'}`}>{signed(d)}</span>
-                  <label className="flex items-center gap-1 text-[10.5px] font-medium text-muted">
-                    <input
-                      type="checkbox"
-                      checked={!!o.forceOffline}
-                      onChange={(e) => onAreaOverride(c.id, { ...o, forceOffline: e.target.checked })}
-                      className="h-3 w-3 accent-[#b23a32]"
-                    />
-                    Offline
-                  </label>
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`truncate text-[12px] leading-none ${focused === c.id ? 'font-semibold text-ink' : 'font-medium text-ink-2'}`}>
+                    {c.name.replace(' Entrance', '')}
+                  </span>
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    <span className={`w-7 text-right font-mono text-[11.5px] font-semibold leading-none tnum ${high ? 'text-warn-ink' : 'text-ink-2'}`}>
+                      {isOffline ? '—' : count}
+                    </span>
+                    <label className="flex cursor-pointer items-center gap-1 font-mono text-[10px] leading-none text-muted">
+                      <input
+                        type="checkbox"
+                        checked={isOffline}
+                        onChange={(e) => onAreaOverride(c.id, { ...o, targetCount: count || 80, forceOffline: e.target.checked })}
+                        className="h-3 w-3 accent-[#ad322a]"
+                      />
+                      Offline
+                    </label>
+                  </div>
                 </div>
-                <div className="mt-1">
-                  <Range label={`${c.name} pedestrian change`} min={-50} max={150} step={5} value={d} onChange={(v) => onAreaOverride(c.id, { ...o, deltaPeople: v })} />
+                <div className="mt-1 flex h-5 items-center">
+                  <Range
+                    label={`${c.name} pedestrian count`}
+                    min={0}
+                    max={300}
+                    step={5}
+                    value={count}
+                    onChange={(v) => onAreaOverride(c.id, { ...o, targetCount: v, forceOffline: false })}
+                  />
                 </div>
               </div>
             )
@@ -103,38 +96,41 @@ export default function ScenarioControls({
         </div>
       </div>
 
-      <div className="space-y-2.5 rounded-lg border border-line bg-white p-2.5">
-        <div className="flex items-center gap-2">
-          <Thermometer size={13} className="text-sim" />
-          <span className="flex-1 text-[12px] font-semibold">Temperature</span>
-          <span className="text-[12.5px] font-semibold tnum text-sim-ink">{fmt1(temp)} °C</span>
-        </div>
-        <Range label="Temperature" min={-25} max={5} step={0.5} value={temp} onChange={(v) => onWeather({ ...weatherOverrides, temperatureC: v })} />
-        <div className="flex items-center gap-2 pt-1">
-          <Wind size={13} className="text-sim" />
-          <span className="flex-1 text-[12px] font-semibold">Wind speed</span>
-          <span className="text-[12.5px] font-semibold tnum text-sim-ink">{fmt1(wind)} m/s</span>
-        </div>
-        <Range label="Wind speed" min={0} max={15} step={0.5} value={wind} onChange={(v) => onWeather({ ...weatherOverrides, windSpeedMs: v })} />
-        <div className="flex items-center justify-between gap-2 rounded-md bg-canvas px-2.5 py-2">
-          <div className="min-w-0">
-            <div className="whitespace-nowrap text-[11px] font-medium text-muted">Wind chill</div>
-            <div className="mt-0.5">
-              <SourceTag source="modelled" />
-            </div>
+      <div className="space-y-3 px-4 py-3">
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 text-[12px] font-medium leading-none text-ink-2">
+              <Thermometer size={12} className="text-sim" /> Temperature
+            </span>
+            <span className="font-mono text-[12px] font-semibold leading-none tnum text-sim-ink">{fmt1(temp)} °C</span>
           </div>
-          <span className="shrink-0 whitespace-nowrap font-display text-[15px] font-semibold tnum">{fmt1(simWindChill)} °C</span>
+          <div className="mt-1 flex h-5 items-center">
+            <Range label="Temperature" min={-25} max={5} step={0.5} value={temp} onChange={(v) => onWeather({ ...weatherOverrides, temperatureC: v })} />
+          </div>
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 text-[12px] font-medium leading-none text-ink-2">
+              <Wind size={12} className="text-sim" /> Wind speed
+            </span>
+            <span className="font-mono text-[12px] font-semibold leading-none tnum text-sim-ink">{fmt1(wind)} m/s</span>
+          </div>
+          <div className="mt-1 flex h-5 items-center">
+            <Range label="Wind speed" min={0} max={15} step={0.5} value={wind} onChange={(v) => onWeather({ ...weatherOverrides, windSpeedMs: v })} />
+          </div>
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={onReset}
-        className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-white py-2 text-[12.5px] font-semibold text-ink-2 hover:bg-canvas"
-      >
-        <RotateCcw size={13} /> Reset to baseline
-      </button>
-      <p className="text-[10.5px] leading-snug text-faint">Simulated conditions only. Real sensor data is never modified.</p>
+      <div className="px-4 py-3">
+        <button
+          type="button"
+          onClick={onReset}
+          className="flex h-7 w-full items-center justify-center gap-1.5 border border-line-strong bg-surface text-[12px] font-medium text-ink-2 transition-colors hover:bg-canvas hover:text-ink active:translate-y-px"
+        >
+          <RotateCcw size={12} /> Reset to calm
+        </button>
+      </div>
     </div>
   )
 }

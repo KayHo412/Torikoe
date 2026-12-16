@@ -1,6 +1,13 @@
 import type { EvaluatedArea, OperationalAlert, WeatherSnapshot } from '../../api/types'
-import { ROBOT } from '../../components/map/mapLayout'
 import type { RobotDecision } from '../../components/map/KeskustoriMap'
+import {
+  DEFAULT_ROBOT_TARGET,
+  findRobotPath,
+  isEntranceZone,
+  type EntranceZone,
+  type PathResult,
+  type RobotTarget,
+} from './robotGraph'
 
 export type StepStatus = 'clear' | 'busy' | 'offline'
 
@@ -8,26 +15,41 @@ export interface RobotPlan {
   decision: RobotDecision
   reason: string
   via: string
-  steps: Array<{ area: EvaluatedArea; status: StepStatus; route: 'planned' | 'alternative' }>
+  target: RobotTarget
+  path: PathResult
   trigger?: string
+}
+
+const ZONE_LABELS: Record<EntranceZone, string> = {
+  'northwest-entrance': 'Northwest Entrance',
+  'northeast-entrance': 'Northeast Entrance',
+  'southeast-entrance': 'Southeast Entrance',
+  'southwest-entrance': 'Southwest Entrance',
 }
 
 export function planRobot(
   areas: EvaluatedArea[],
-  baseline: EvaluatedArea[],
   alerts: OperationalAlert[],
   weather: WeatherSnapshot | null,
+  target: RobotTarget = DEFAULT_ROBOT_TARGET,
 ): RobotPlan {
-  const status = (a: EvaluatedArea): StepStatus => {
-    if (a.offline) return 'offline'
-    const base = baseline.find((b) => b.id === a.id)?.latestCount ?? a.latestCount
-    const alert = alerts.some((al) => al.areaId === a.id && !al.resolved && al.severity !== 'info')
-    const heavy = a.projection.in15Min >= Math.max(40, base * 1.3)
-    return alert || heavy ? 'busy' : 'clear'
+  const blockedZones = new Set<EntranceZone>()
+  const offlineZones = new Set<EntranceZone>()
+
+  for (const a of areas) {
+    if (!isEntranceZone(a.mapSlot)) continue
+    if (a.offline) {
+      blockedZones.add(a.mapSlot)
+      offlineZones.add(a.mapSlot)
+      continue
+    }
+    const hasAlert = alerts.some((al) => al.areaId === a.id && !al.resolved && al.severity !== 'info')
+    if (a.rising || hasAlert || a.latestCount >= 130) {
+      blockedZones.add(a.mapSlot)
+    }
   }
-  const planned = areas.filter((a) => ROBOT.plannedCrosses.includes(a.mapSlot)).map((a) => ({ area: a, status: status(a), route: 'planned' as const }))
-  const alt = areas.filter((a) => ROBOT.alternativeCrosses.includes(a.mapSlot)).map((a) => ({ area: a, status: status(a), route: 'alternative' as const }))
-  const steps = [...planned, ...alt]
+
+  const path = findRobotPath(target, blockedZones)
 
   const wind = weather?.windSpeedMs ?? null
   const wc = weather?.windChillC ?? null
@@ -35,48 +57,48 @@ export function planRobot(
     return {
       decision: 'HOLD',
       via: 'hold-point-huoltoalue',
-      steps,
+      target,
+      path: { ...path, activePathD: null, blocked: true },
       trigger: wind !== null && wind > 15 ? `wind ${wind.toFixed(1)} m/s` : `wind chill ${wc?.toFixed(1)} °C`,
       reason:
         wind !== null && wind > 15
-          ? `Wind of ${wind.toFixed(1)} m/s exceeds the unit's 15 m/s operating limit. Wait in the service area until it eases.`
-          : `Wind chill of ${wc?.toFixed(1)} °C is below the unit's −25 °C battery limit. Wait in the service area.`,
+          ? `Wind of ${wind.toFixed(1)} m/s exceeds the unit's 15 m/s operating limit. Waiting at Service Area.`
+          : `Wind chill of ${wc?.toFixed(1)} °C is below the unit's −25 °C battery limit. Waiting at Service Area.`,
     }
   }
-  const offline = planned.find((s) => s.status === 'offline')
-  if (offline) {
+
+  if (path.blocked || !path.activePathD) {
+    const names = path.blockingZones.map((z) => ZONE_LABELS[z]).join(', ')
+    const isOfflineTarget = target.zone && offlineZones.has(target.zone)
     return {
       decision: 'HOLD',
       via: 'hold-point-huoltoalue',
-      steps,
-      trigger: `${offline.area.sensorId ?? offline.area.id} offline`,
-      reason: `${offline.area.name} is not reporting, so conditions on the planned route can't be verified. Holding until data returns or a steward confirms.`,
+      target,
+      path,
+      trigger: isOfflineTarget ? `${target.label} sensor offline` : `${names || target.label} blocked`,
+      reason: isOfflineTarget
+        ? `${target.label} is offline, so conditions cannot be verified. Holding at Service Area until signal returns.`
+        : `Target (${target.label}) or all routes to it are blocked by high crowd activity${names ? ` (${names})` : ''}. Waiting at Service Area.`,
     }
   }
-  const busy = planned.find((s) => s.status === 'busy')
-  if (busy) {
-    const altClear = alt.length > 0 && alt.every((s) => s.status === 'clear')
-    if (altClear) {
-      return {
-        decision: 'REROUTE',
-        via: 'service-lane-south',
-        steps,
-        trigger: `${busy.area.id} projected ${busy.area.projection.in15Min}/15min`,
-        reason: `${busy.area.name} is busy (projected ${busy.area.projection.in15Min} readings in 15 min). The southern service lane along Hämeenkatu is clear, so take the alternative route.`,
-      }
-    }
+
+  if (path.rerouted) {
+    const avoided = path.blockingZones.map((z) => ZONE_LABELS[z]).join(' & ')
     return {
-      decision: 'HOLD',
-      via: 'hold-point-huoltoalue',
-      steps,
-      trigger: `${busy.area.id} busy; alternative unavailable`,
-      reason: `${busy.area.name} is busy and the alternative route is also busy or unmonitored. Wait at the designated hold point and re-evaluate in 15 minutes.`,
+      decision: 'REROUTE',
+      via: `detour-to-${target.nodeId}`,
+      target,
+      path,
+      trigger: `avoiding ${avoided || 'crowded zone'}`,
+      reason: `${avoided || 'The shortest aisle'} is busy/unverified. Detouring ~${path.distanceM} m along clear open aisles to reach ${target.label}.`,
     }
   }
+
   return {
     decision: 'MOVE',
-    via: 'planned-route-north',
-    steps,
-    reason: 'All corridors on the planned route are within normal range. Continue the cleaning round as scheduled.',
+    via: `direct-to-${target.nodeId}`,
+    target,
+    path,
+    reason: `Clear direct aisle route (~${path.distanceM} m) from Service Area to ${target.label}.`,
   }
 }

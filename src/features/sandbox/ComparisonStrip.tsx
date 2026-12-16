@@ -1,46 +1,51 @@
-import { ArrowRight } from 'lucide-react'
-import type { BaselineComparison } from '../../api/types'
-import { fmt, fmt1, signed } from '../../lib/format'
+import { fmt, fmt1 } from '../../lib/format'
 
-function Pair({ label, base, sim, delta, worse }: { label: string; base: string; sim: string; delta?: string; worse?: boolean }) {
+export default function ComparisonStrip({
+  total,
+  alertCount,
+  advisoryCount,
+  windChillC,
+  temperatureC,
+  windSpeedMs,
+}: {
+  total: number
+  alertCount: number
+  advisoryCount: number
+  windChillC: number | null
+  temperatureC: number | null
+  windSpeedMs: number | null
+}) {
   return (
-    <div className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 shadow-card">
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[11px] font-medium text-muted">{label}</div>
-        <div className="mt-0.5 flex items-baseline gap-1.5">
-          <span className="text-[13px] text-faint tnum">{base}</span>
-          <ArrowRight size={12} className="text-faint" />
-          <span className="font-display text-[19px] font-semibold leading-none tnum text-sim-ink">{sim}</span>
+    <div className="grid grid-cols-1 divide-y divide-line border-b border-line bg-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      <div className="flex flex-col justify-center px-4 py-2.5">
+        <div className="font-mono text-[9.5px] font-medium uppercase leading-none tracking-[0.06em] text-muted">Crowd · 15m</div>
+        <div className="mt-1.5 flex items-baseline gap-2">
+          <span className="font-display text-[20px] font-semibold leading-none tnum text-ink">{fmt(total)}</span>
+          <span className="text-[11px] leading-none text-muted">4 entrances</span>
         </div>
       </div>
-      {delta && (
-        <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold tnum ${worse ? 'bg-warn-soft text-warn-ink' : delta.startsWith('±') ? 'bg-canvas text-muted' : 'bg-forest-50 text-forest-700'}`}>
-          {delta}
-        </span>
-      )}
-    </div>
-  )
-}
-
-export default function ComparisonStrip({ c }: { c: BaselineComparison }) {
-  const wc = c.simulatedWindChillC !== null && c.baselineWindChillC !== null ? c.simulatedWindChillC - c.baselineWindChillC : null
-  return (
-    <div className="grid grid-cols-3 gap-3">
-      <Pair label="Pedestrians · 15 min" base={fmt(c.baselineTotal)} sim={fmt(c.simulatedTotal)} delta={signed(c.deltaTotal)} worse={c.deltaTotal > 0} />
-      <Pair
-        label="Alerts"
-        base={String(c.baselineAlertCount)}
-        sim={String(c.simulatedAlertCount)}
-        delta={signed(c.simulatedAlertCount - c.baselineAlertCount)}
-        worse={c.simulatedAlertCount > c.baselineAlertCount}
-      />
-      <Pair
-        label="Wind chill °C"
-        base={fmt1(c.baselineWindChillC)}
-        sim={fmt1(c.simulatedWindChillC)}
-        delta={wc === null ? undefined : `${wc > 0 ? '+' : wc < 0 ? '−' : '±'}${fmt1(Math.abs(wc))}°`}
-        worse={wc !== null && wc < 0}
-      />
+      <div className="flex flex-col justify-center px-4 py-2.5">
+        <div className="font-mono text-[9.5px] font-medium uppercase leading-none tracking-[0.06em] text-muted">Alerts</div>
+        <div className="mt-1.5 flex items-baseline gap-2">
+          <span className={`font-display text-[20px] font-semibold leading-none tnum ${alertCount > 0 ? 'text-warn-ink' : 'text-ink'}`}>
+            {alertCount}
+          </span>
+          <span className="text-[11px] leading-none text-muted">
+            {advisoryCount} advisor{advisoryCount === 1 ? 'y' : 'ies'}
+          </span>
+        </div>
+      </div>
+      <div className="flex flex-col justify-center px-4 py-2.5">
+        <div className="font-mono text-[9.5px] font-medium uppercase leading-none tracking-[0.06em] text-muted">Feels like</div>
+        <div className="mt-1.5 flex items-baseline gap-2">
+          <span className={`font-display text-[20px] font-semibold leading-none tnum ${(windChillC ?? 0) <= -15 ? 'text-danger' : 'text-ink'}`}>
+            {fmt1(windChillC)}°C
+          </span>
+          <span className="truncate text-[11px] leading-none text-muted tnum">
+            {fmt1(temperatureC)}°C · {fmt1(windSpeedMs)} m/s
+          </span>
+        </div>
+      </div>
     </div>
   )
 }

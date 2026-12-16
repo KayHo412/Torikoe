@@ -24,7 +24,7 @@ const KNOWN_SENSORS: SensorDefinition[] = [
     oppositeAreaId: 'southeast-entrance',
   },
   {
-    sensorId: 'liAlaz8wJ7Dx7wH0OerewodmncSZc0dn',
+    sensorId: 'IiAlaz8wJ7Dx7wH0OerewodmncSZc0dn',
     areaId: 'northeast-entrance',
     areaName: 'Northeast Entrance',
     shortName: 'Northeast Entrance',
@@ -48,7 +48,7 @@ const KNOWN_SENSORS: SensorDefinition[] = [
     oppositeAreaId: 'northwest-entrance',
   },
   {
-    sensorId: 'UkB66krGOXiDKFNIM-JSpeLnechBphm2',
+    sensorId: 'UkB66krGOXiDKFNiM-JSpeLnechBphm2',
     areaId: 'southwest-entrance',
     areaName: 'Southwest Entrance',
     shortName: 'Southwest Entrance',
@@ -128,28 +128,6 @@ const KNOWN_SENSORS: SensorDefinition[] = [
     direction: 'westbound',
     mapSlot: 'center-plaza',
     unit: 'people / 15 min',
-  },
-  {
-    sensorId: 'MmgQfFWJYPfwd6ZkLfIcPu5HbGC7cRQt',
-    areaId: 'keskustori-d-roadway-bus-east',
-    areaName: 'Keskustori D · Buses (E)',
-    shortName: 'Buses (E)',
-    kind: 'bus',
-    corridorGroup: 'keskustori-d',
-    direction: 'eastbound',
-    mapSlot: 'center-plaza',
-    unit: 'buses / 15 min',
-  },
-  {
-    sensorId: 'F3LCWiIN1siURoaboSFW6svs5s8p8wPP',
-    areaId: 'keskustori-d-roadway-bus-west',
-    areaName: 'Keskustori D · Buses (W)',
-    shortName: 'Buses (W)',
-    kind: 'bus',
-    corridorGroup: 'keskustori-d',
-    direction: 'westbound',
-    mapSlot: 'center-plaza',
-    unit: 'buses / 15 min',
   },
 
   // --- Downtown Tampere Mini Weather Stations (Sensorihubi) ---
