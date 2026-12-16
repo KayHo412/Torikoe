@@ -87,6 +87,20 @@ export default function KeskustoriMap({
           <marker id="chev" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse">
             <path d="M1 1 L8 5 L1 9" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </marker>
+          {Object.entries(SLOTS).map(([slot, geo]) => geo.flowFade && (
+            <linearGradient
+              key={slot}
+              id={`flow-fade-${slot}`}
+              gradientUnits="userSpaceOnUse"
+              x1={geo.flowFade.from[0]}
+              y1={geo.flowFade.from[1]}
+              x2={geo.flowFade.to[0]}
+              y2={geo.flowFade.to[1]}
+            >
+              <stop offset="0%" stopColor="#fff" stopOpacity="0.9" />
+              <stop offset="100%" stopColor="#fff" stopOpacity="0.05" />
+            </linearGradient>
+          ))}
           <filter id="soft" x="-10%" y="-10%" width="120%" height="120%">
             <feDropShadow dx="0" dy="3" stdDeviation="4" floodOpacity="0.08" />
           </filter>
@@ -94,16 +108,8 @@ export default function KeskustoriMap({
 
         {/* Surrounding streets, walkways & tram */}
         <g fill="none" strokeLinecap="butt">
-          {/* Kauppakatu (NW) */}
-          <path d="M40 196 L360 318" stroke="#e7e3da" strokeWidth="74" />
-          <path d="M40 196 L360 318" stroke="#fff" strokeWidth="2.5" strokeDasharray="18 16" />
-          {/* North street */}
-          <path d="M660 300 Q960 420 1910 418" stroke="#e7e3da" strokeWidth="56" />
-          <path d="M660 300 Q960 420 1910 418" stroke="#fff" strokeWidth="2.5" strokeDasharray="18 16" />
-          {/* Teatteri street (E) */}
+          {/* Teatteri (E) */}
           <path d="M1878 400 L1878 1290" stroke="#e7e3da" strokeWidth="46" />
-          {/* Raatihuone side (SW) */}
-          <path d="M40 1110 L110 1060" stroke="#e7e3da" strokeWidth="60" />
           {/* Hämeenkatu: sidewalk + cycle lane + carriageway with tram */}
           <rect x="40" y="1155" width="1870" height="50" fill="#f1eee7" />
           <rect x="40" y="1205" width="1870" height="62" fill="#e7e3da" />
@@ -139,7 +145,7 @@ export default function KeskustoriMap({
             Glögi restaurant
           </text>
           <text x="1507" y="696" textAnchor="middle" fontSize="15" fill="#9a8a6d">
-            58 · terrace
+            58
           </text>
           {/* Donut café */}
           <path d="M722 448 L960 540 L936 642 L696 592 Z" fill="#f2ebdd" stroke="#e1d6c1" strokeWidth="2" />
@@ -195,13 +201,7 @@ export default function KeskustoriMap({
 
         {/* Street labels */}
         <g className="fill-faint" fontSize="17" fontWeight="600" letterSpacing="3">
-          <text x="130" y="236" transform="rotate(21 130 236)">
-            KAUPPAKATU
-          </text>
           <text x="300" y="1236">HÄMEENKATU</text>
-          <text x="60" y="1040" transform="rotate(-35 60 1040)">
-            RAATIHUONE
-          </text>
           <text x="1884" y="760" transform="rotate(90 1884 760)" textAnchor="middle" fontSize="14">
             TAMPEREEN TEATTERI
           </text>
@@ -246,7 +246,7 @@ export default function KeskustoriMap({
           const width = 14 + l * 16
           const color = a.offline ? '#c9c4b8' : flowColor(l)
           const base = baselineAreas?.find((b) => b.id === a.id)
-          const fwd = isForward(geo, a.direction)
+          const fwd = geo.flowToCenter || isForward(geo, a.direction)
           const dimmed = active && active !== a.id
           const speed = Math.max(0.6, 2.6 - l * 2)
           return (
@@ -287,8 +287,8 @@ export default function KeskustoriMap({
                 <path
                   d={geo.path}
                   fill="none"
-                  stroke="#fff"
-                  strokeOpacity="0.85"
+                  stroke={geo.flowFade ? `url(#flow-fade-${a.mapSlot})` : '#fff'}
+                  strokeOpacity={geo.flowFade ? undefined : 0.85}
                   strokeWidth="3.5"
                   strokeLinecap="round"
                   strokeDasharray="2 38"

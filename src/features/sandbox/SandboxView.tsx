@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { Bot, Eye, EyeOff, Info, ShieldCheck } from 'lucide-react'
-import { api } from '../../api/client'
+import { mockApi } from '../../api/mock/mockApi'
 import type { AreaOverride, DashboardResponse, SandboxPreset, SimulateResponse, TimelineResponse, WeatherOverride } from '../../api/types'
 import { SEVERITY_RANK, isCorridor } from '../../lib/format'
 import SourceTag from '../../components/ui/SourceTag'
@@ -43,7 +43,7 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
 
   useEffect(() => {
     baselineCache.current.clear()
-    Promise.all([api.presets(), api.timeline()]).then(([pr, tl]) => {
+    Promise.all([mockApi.presets(), mockApi.timeline()]).then(([pr, tl]) => {
       setPresets(pr.presets)
       setTimeline(tl)
       if (pr.presets[0]) applyPreset(pr.presets[0], tl.defaultTimestamp)
@@ -55,7 +55,7 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
     if (!base) return
     const hit = baselineCache.current.get(base)
     if (hit) return setBaseline(hit)
-    api.dashboardAt(base).then((d) => {
+    mockApi.dashboardAt(base).then((d) => {
       baselineCache.current.set(base, d)
       setBaseline(d)
     })
@@ -67,7 +67,7 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
     setPending(true)
     const id = ++req.current
     const t = setTimeout(() => {
-      api
+      mockApi
         .simulate({ baseTimestamp: base, presetId: modified ? undefined : (presetId ?? undefined), areaOverrides, weatherOverrides })
         .then((r) => id === req.current && setSim(r))
         .finally(() => id === req.current && setPending(false))
@@ -159,7 +159,7 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
                 {showRobot ? <Eye size={11} /> : <EyeOff size={11} />}
                 {showRobot ? 'Robot preview: On' : 'Robot preview: Off'}
               </button>
-              <span className="ml-auto text-[11px] text-faint">Base: real readings at {base} EET</span>
+              <span className="ml-auto text-[11px] text-faint">Base: mock readings at {base} EET</span>
             </div>
             <div className="overflow-hidden rounded-lg border border-sim/20 bg-[#f7f8fc]">
               <KeskustoriMap
