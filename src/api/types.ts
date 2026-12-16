@@ -48,6 +48,9 @@ export interface OperationalAlert {
   timestamp: string
   acknowledged: boolean
   resolved: boolean
+  acknowledgedAt?: string | null
+  resolvedAt?: string | null
+  resolutionNote?: string | null
 }
 
 export interface OperationalAdvisory {
@@ -57,37 +60,12 @@ export interface OperationalAdvisory {
     | 'weather-wind'
     | 'weather-freeze-thaw'
     | 'combined-weather-surge'
-    | 'transit-arrival-wave'
-    | 'micro-climate-wind'
     | 'sensor-health'
   severity: Severity
   title: string
   reason: string
   recommendation: string
   areaId?: string
-}
-
-export interface WeatherStationReading {
-  stationId: string
-  stationName: string
-  zone: string
-  temperatureC: number | null
-  windSpeedMs: number | null
-  windChillC: number | null
-  source: 'reality-twin-csv' | 'sandbox-override'
-}
-
-export interface TransitSnapshot {
-  timestamp: string
-  busesPer15Min: number | null
-  previousBusesPer15Min: number | null
-  tramsPer15Min: number | null
-  previousTramsPer15Min: number | null
-  carsPer15Min: number | null
-  publicTransitTotal: number | null
-  surgeDetected: boolean
-  estimatedWaveEtaMin: number | null
-  source: 'reality-twin-csv' | 'sandbox-override' | 'unavailable'
 }
 
 export interface AccessibilityComfortSummary {
@@ -100,6 +78,7 @@ export interface AccessibilityComfortSummary {
   } | null
   factors: string[]
   staffNoticeDraft: string
+  staffNoticeDraftFi?: string
 }
 
 export interface WeatherSnapshot {
@@ -113,7 +92,15 @@ export interface WeatherSnapshot {
   source: 'reality-twin-csv' | 'sandbox-override' | 'unavailable'
 }
 
+export interface AvailableDateOption {
+  date: string
+  label: string
+  slotCount: number
+}
+
 export interface ReplayInfo {
+  selectedDate?: string
+  availableDates?: AvailableDateOption[]
   currentTimestamp: string
   currentIndex: number
   totalSlots: number
@@ -133,8 +120,6 @@ export interface DashboardResponse {
   alerts: OperationalAlert[]
   advisories: OperationalAdvisory[]
   weather: WeatherSnapshot | null
-  weatherStations?: WeatherStationReading[]
-  transit?: TransitSnapshot | null
   accessibility?: AccessibilityComfortSummary | null
   replay: ReplayInfo
   generatedAt: string
@@ -153,6 +138,8 @@ export interface TimelineSlot {
 
 export interface TimelineResponse {
   sourceLabel: string
+  selectedDate?: string
+  availableDates?: AvailableDateOption[]
   defaultTimestamp: string
   surgeTimestamps: string[]
   slots: TimelineSlot[]
@@ -161,6 +148,7 @@ export interface TimelineResponse {
 export type AlertAction = 'acknowledge' | 'resolve' | 'reset'
 
 export interface AreaOverride {
+  targetCount?: number
   deltaPeople?: number
   multiplier?: number
   forceOffline?: boolean
@@ -171,35 +159,19 @@ export interface WeatherOverride {
   windSpeedMs?: number
 }
 
-export interface TransitOverride {
-  busesPer15Min?: number
-  tramsPer15Min?: number
-}
-
-export interface MicroClimateOverride {
-  exposedWindDeltaMs?: number
-}
-
-// Assumed shape — not fully specified in the contract.
 export interface SandboxPreset {
   id: string
   name: string
   description: string
-  baseTimestamp?: string
   areaOverrides?: Record<string, AreaOverride>
   weatherOverrides?: WeatherOverride
-  transitOverrides?: TransitOverride
-  microClimateOverrides?: MicroClimateOverride
   icon?: string
 }
 
 export interface SimulateRequest {
-  baseTimestamp: string
   presetId?: string
   areaOverrides?: Record<string, AreaOverride>
   weatherOverrides?: WeatherOverride
-  transitOverrides?: TransitOverride
-  microClimateOverrides?: MicroClimateOverride
 }
 
 export interface BaselineComparison {
@@ -214,7 +186,6 @@ export interface BaselineComparison {
 
 export interface SimulateResponse extends Omit<DashboardResponse, 'replay'> {
   presetApplied?: string | null
-  baseTimestamp: string
   baselineComparison: BaselineComparison
 }
 
@@ -234,6 +205,8 @@ export interface SensorsResponse {
 
 export interface SeriesResponse {
   sourceLabel: string
+  selectedDate?: string
+  availableDates?: AvailableDateOption[]
   slots: Array<{
     index: number
     timestamp: string

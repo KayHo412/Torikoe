@@ -84,21 +84,71 @@ const json = (body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 })
 
+const dateParam = (date?: string, prefix = '?') => (date ? `${prefix}date=${encodeURIComponent(date)}` : '')
+
 export const api = {
-  timeline: () => call<TimelineResponse>('/timeline', () => mockApi.timeline()),
-  series: () => call<SeriesResponse>('/series', () => mockApi.series()),
-  dashboard: (index: number) => call<DashboardResponse>(`/dashboard?index=${index}`, () => mockApi.dashboard(index)),
-  dashboardDefault: () => call<DashboardResponse>('/dashboard', () => mockApi.dashboardDefault()),
-  dashboardAt: (at: string, opts?: { sandboxBaseline?: boolean }) =>
-    call<DashboardResponse>(
-      `/dashboard?at=${encodeURIComponent(at)}${opts?.sandboxBaseline ? '&sandboxBaseline=1' : ''}`,
-      () => mockApi.dashboardAt(at),
-    ),
-  alertAction: (areaId: string, action: AlertAction, at: string) =>
+  timeline: (date?: string) => call<TimelineResponse>(`/timeline${dateParam(date)}`, () => mockApi.timeline()),
+  series: (date?: string) => call<SeriesResponse>(`/series${dateParam(date)}`, () => mockApi.series()),
+  dashboard: (index: number, date?: string) =>
+    call<DashboardResponse>(`/dashboard?index=${index}${dateParam(date, '&')}`, () => mockApi.dashboard(index)),
+  dashboardDefault: (date?: string) =>
+    call<DashboardResponse>(`/dashboard${dateParam(date)}`, () => mockApi.dashboardDefault()),
+  dashboardAt: (at: string, date?: string) =>
+    call<DashboardResponse>(`/dashboard?at=${encodeURIComponent(at)}${dateParam(date, '&')}`, () => mockApi.dashboardAt(at)),
+  alertAction: (alertId: string, action: AlertAction, at: string, note?: string | null, date?: string) =>
     call<unknown>(
-      `/alerts/${encodeURIComponent(areaId)}/${action}?at=${encodeURIComponent(at)}`,
-      () => mockApi.alertAction(areaId, action, at),
-      { method: 'POST' },
+      `/alerts/${encodeURIComponent(alertId)}/${action}?at=${encodeURIComponent(at)}${dateParam(date, '&')}`,
+      () => mockApi.alertAction(alertId.split('@')[0], action, at),
+      note ? json({ note }) : { method: 'POST' },
+    ),
+  exportIncidentsCsv: async (fallbackAlerts?: import('./types').OperationalAlert[]): Promise<string> => {
+    if (mode !== 'mock') {
+      try {
+        const res = await fetch('/api/incidents/export.csv')
+        if (res.ok && (res.headers.get('content-type') ?? '').includes('text/csv')) {
+          return await res.text()
+        }
+      } catch {
+        /* fall back to client-side CSV generation */
+      }
+    }
+    const esc = (v: unknown) => {
+      const s = v === null || v === undefined ? '' : String(v)
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+    }
+    const header = [
+      'id',
+      'detected_at_eet',
+      'entrance',
+      'severity',
+      'previous_count',
+      'latest_count',
+      'change_percent',
+      'status',
+      'acknowledged_at',
+      'resolved_at',
+      'action_taken',
+    ]
+    const rows = (fallbackAlerts ?? []).map((a) => [
+      a.id,
+      a.timestamp,
+      a.areaName,
+      a.severity,
+      a.previousCount,
+      a.latestCount,
+      a.changePercent,
+      a.resolved ? 'resolved' : a.acknowledged ? 'acknowledged' : 'open',
+      a.acknowledgedAt ?? '',
+      a.resolvedAt ?? '',
+      a.resolutionNote ?? '',
+    ])
+    return [header, ...rows].map((r) => r.map(esc).join(',')).join('\r\n') + '\r\n'
+  },
+  clearIncidents: (at: string, date?: string) =>
+    call<DashboardResponse>(
+      `/incidents?at=${encodeURIComponent(at)}${dateParam(date, '&')}`,
+      () => mockApi.dashboardAt(at),
+      { method: 'DELETE' },
     ),
   presets: () => call<{ presets: SandboxPreset[] }>('/simulate/presets', () => mockApi.presets()),
   simulate: (req: SimulateRequest) => call<SimulateResponse>('/simulate', () => mockApi.simulate(req), json(req)),

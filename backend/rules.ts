@@ -3,9 +3,7 @@ import type {
   AccessibilityComfortSummary,
   MapSlot,
   PedestrianReading,
-  TransitSnapshot,
   WeatherSnapshot,
-  WeatherStationReading,
 } from './data-sources/types.js';
 import { isRising, MIN_BASELINE_FOR_RISE, RISING_THRESHOLD_PERCENT } from './rising-rule.js';
 
@@ -15,8 +13,6 @@ export type AdvisoryCategory =
   | 'weather-wind'
   | 'weather-freeze-thaw'
   | 'combined-weather-surge'
-  | 'transit-arrival-wave'
-  | 'micro-climate-wind'
   | 'sensor-health';
 
 export interface AreaProjection {
@@ -57,6 +53,9 @@ export interface OperationalAlert {
   timestamp: string;
   acknowledged: boolean;
   resolved: boolean;
+  acknowledgedAt?: string | null;
+  resolvedAt?: string | null;
+  resolutionNote?: string | null;
 }
 
 export interface OperationalAdvisory {
@@ -81,8 +80,6 @@ export interface EvaluationResult {
   alerts: OperationalAlert[];
   advisories: OperationalAdvisory[];
   weather: WeatherSnapshot | null;
-  weatherStations: WeatherStationReading[];
-  transit: TransitSnapshot | null;
   accessibility: AccessibilityComfortSummary;
   rule: string;
   rulePercent: number;
@@ -121,6 +118,17 @@ export function projectNextIntervals(readings: number[], offline = false): AreaP
     willTriggerNextInterval: isRising(latest, in15Min),
     method: 'damped-linear-heuristic',
   };
+}
+
+const ALERT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function formatAlertDatePrefix(bucketIso?: string): string | null {
+  if (!bucketIso) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(bucketIso);
+  if (!match) return null;
+  const month = ALERT_MONTHS[Number(match[2]) - 1];
+  const day = Number(match[3]);
+  return month ? `${day} ${month}` : null;
 }
 
 function buildStewardRecommendation(area: EvaluatedArea, weather: WeatherSnapshot | null): string {
@@ -233,65 +241,9 @@ export function evaluateWeatherAdvisories(
   return advisories;
 }
 
-export function evaluateTransitAdvisory(transit: TransitSnapshot | null): OperationalAdvisory[] {
-  if (!transit || transit.source === 'unavailable' || !transit.surgeDetected) return [];
-
-  const buses = transit.busesPer15Min ?? 0;
-  const trams = transit.tramsPer15Min ?? 0;
-  const total = transit.publicTransitTotal ?? buses + trams;
-  const high = total >= 12 || buses >= 11;
-
-  const parts: string[] = [];
-  if (transit.busesPer15Min !== null) parts.push(`${buses} buses`);
-  if (transit.tramsPer15Min !== null) parts.push(`${trams} Ratikka trams`);
-
-  return [
-    {
-      id: 'transit-arrival-wave',
-      category: 'transit-arrival-wave',
-      severity: high ? 'high' : 'medium',
-      areaId: 'southeast-entrance',
-      title: `Incoming transit wave (~${transit.estimatedWaveEtaMin ?? 10} min ETA)`,
-      reason: `Keskustori D recorded ${parts.join(' + ')} in the last 15 min${transit.previousBusesPer15Min !== null ? ` (prev ${transit.previousBusesPer15Min} buses)` : ''}. Disembarking passengers typically reach Southeast Entrance within 5–10 minutes.`,
-      recommendation:
-        'Pre-position a steward at Southeast Entrance (Hämeenkatu / Teatteri) to keep stage & crossing queues flowing before the crowd wave arrives.',
-    },
-  ];
-}
-
-export function evaluateMicroClimateAdvisory(
-  stations: WeatherStationReading[],
-): OperationalAdvisory[] {
-  const withWind = stations.filter((s) => s.windSpeedMs !== null);
-  if (withWind.length < 2) return [];
-
-  const sortedByWind = [...withWind].sort((a, b) => (a.windSpeedMs ?? 0) - (b.windSpeedMs ?? 0));
-  const calmest = sortedByWind[0];
-  const windiest = sortedByWind[sortedByWind.length - 1];
-  const windSpread = Number(((windiest.windSpeedMs ?? 0) - (calmest.windSpeedMs ?? 0)).toFixed(1));
-  const chillSpread =
-    calmest.windChillC !== null && windiest.windChillC !== null
-      ? Number(Math.abs(calmest.windChillC - windiest.windChillC).toFixed(1))
-      : 0;
-
-  if (windSpread < 2.5 && chillSpread < 3) return [];
-
-  return [
-    {
-      id: 'micro-climate-wind',
-      category: 'micro-climate-wind',
-      severity: windSpread >= 4.5 || chillSpread >= 5 ? 'high' : 'medium',
-      title: `Cross-square wind spread (${windSpread} m/s difference)`,
-      reason: `${windiest.stationName} (${windiest.zone}) reports ${windiest.windSpeedMs} m/s (${windiest.windChillC ?? '—'}°C chill) vs. ${calmest.stationName} (${calmest.zone}) at ${calmest.windSpeedMs} m/s (${calmest.windChillC ?? '—'}°C chill).`,
-      recommendation: `Guide waiting families and outdoor queues toward more sheltered zones near ${calmest.zone} and monitor exposed signage near ${windiest.zone}.`,
-    },
-  ];
-}
-
 export function evaluateAccessibilityComfort(
   areas: EvaluatedArea[],
   weather: WeatherSnapshot | null,
-  transit: TransitSnapshot | null,
 ): AccessibilityComfortSummary {
   const onlineAreas = areas.filter((a) => !a.offline);
   const risingAreas = onlineAreas.filter((a) => a.rising);
@@ -299,8 +251,6 @@ export function evaluateAccessibilityComfort(
   const wind = weather?.windSpeedMs ?? null;
   const chill = weather?.windChillC ?? temp;
   const freezeThaw = temp !== null && temp >= -3 && temp <= 2;
-  const transitWave = Boolean(transit?.surgeDetected);
-  const seRising = risingAreas.some((a) => a.id === 'southeast-entrance');
 
   const factors: string[] = [];
   if (risingAreas.length > 0) {
@@ -309,31 +259,19 @@ export function evaluateAccessibilityComfort(
   if (freezeThaw) {
     factors.push(`Freeze-thaw surface risk (${temp}°C — packed snow/slush)`);
   }
-  if (transitWave) {
-    factors.push(`Transit wave arriving at Hämeenkatu (~10 min)`);
-  }
   if (chill !== null && chill <= -12) {
     factors.push(`Harsh wind chill (${chill}°C)`);
   } else if (wind !== null && wind >= 6) {
-    factors.push(`Brisk cross-square wind (${wind} m/s)`);
+    factors.push(`Brisk wind (${wind} m/s)`);
   }
   if (factors.length === 0) {
     factors.push('Entrances calm and winter surfaces within normal range');
   }
 
   let strollerPassability: 'smooth' | 'caution' | 'difficult' = 'smooth';
-  if (
-    (freezeThaw && risingAreas.length > 0) ||
-    risingAreas.length >= 2 ||
-    (transitWave && seRising)
-  ) {
+  if ((freezeThaw && risingAreas.length > 0) || risingAreas.length >= 2) {
     strollerPassability = 'difficult';
-  } else if (
-    risingAreas.length === 1 ||
-    freezeThaw ||
-    transitWave ||
-    (wind !== null && wind >= 8)
-  ) {
+  } else if (risingAreas.length === 1 || freezeThaw || (wind !== null && wind >= 8)) {
     strollerPassability = 'caution';
   }
 
@@ -358,22 +296,41 @@ export function evaluateAccessibilityComfort(
       }
     : null;
 
+  const FI_ENTRANCE_NAME: Record<string, string> = {
+    'northwest-entrance': 'Luoteissisäänkäynti (Kauppakatu)',
+    'northeast-entrance': 'Koillissisäänkäynti (Vanha kirkko)',
+    'southeast-entrance': 'Kaakkoissisäänkäynti (Hämeenkatu)',
+    'southwest-entrance': 'Lounaissisäänkäynti (Raatihuone)',
+  };
+  const toFiName = (areaId: string, fallback: string) => FI_ENTRANCE_NAME[areaId] ?? fallback;
+
   const noticeParts: string[] = [];
+  const noticePartsFi: string[] = [];
   if (recommendedEntrance) {
     noticeParts.push(`For smoother entry with strollers or mobility aids, please use ${recommendedEntrance.areaName}.`);
+    noticePartsFi.push(
+      `Sujuvin kulku lastenvaunuilla ja apuvälineillä: ${toFiName(recommendedEntrance.areaId, recommendedEntrance.areaName)}.`,
+    );
   }
   if (risingAreas.length > 0) {
     noticeParts.push(`${risingAreas.map((a) => a.name).join(' and ')} ${risingAreas.length > 1 ? 'are' : 'is'} currently busy.`);
+    const fiBusy = risingAreas.map((a) => toFiName(a.id, a.name));
+    noticePartsFi.push(
+      risingAreas.length > 1
+        ? `${fiBusy.join(' ja ')} ovat tällä hetkellä ruuhkaisia.`
+        : `${fiBusy[0]} on tällä hetkellä ruuhkainen.`,
+    );
   }
   if (freezeThaw) {
     noticeParts.push(`Watch for slippery slush patches (${temp}°C) — gritting teams notified.`);
+    noticePartsFi.push(`Varo liukkaita loska- ja jääkohtia (${temp} °C) — hiekoitustiimi on kutsuttu paikalle.`);
   } else if (queueComfort === 'harsh') {
     noticeParts.push(`Cold wind chill (${chill}°C) — sheltered warm-up areas are open by Glögi Restaurant & Donut Café.`);
-  } else if (transitWave) {
-    noticeParts.push(`Busy bus/Ratikka arrivals on Hämeenkatu — stewards are assisting at Southeast Entrance.`);
+    noticePartsFi.push(`Kova pakkasviima (tuntuu ${chill} °C) — suojaisia lämmittelypaikkoja löytyy Glögiravintolan ja Munkkikahvilan yhteydestä.`);
   }
   if (noticeParts.length === 0) {
     noticeParts.push('All monitored Joulutori entrances are flowing smoothly right now.');
+    noticePartsFi.push('Kaikki seuratut Joulutorin sisäänkäynnit vetävät tällä hetkellä sujuvasti.');
   }
 
   return {
@@ -382,6 +339,7 @@ export function evaluateAccessibilityComfort(
     recommendedEntrance,
     factors,
     staffNoticeDraft: noticeParts.join(' '),
+    staffNoticeDraftFi: noticePartsFi.join(' '),
   };
 }
 
@@ -389,10 +347,6 @@ export function evaluateSnapshot(
   readings: PedestrianReading[],
   weather: WeatherSnapshot | null,
   getAlertState: (areaId: string) => AlertActionState,
-  extras?: {
-    transit?: TransitSnapshot | null;
-    weatherStations?: WeatherStationReading[];
-  },
 ): EvaluationResult {
   const grouped = new Map<string, PedestrianReading[]>();
   for (const reading of readings) {
@@ -456,8 +410,14 @@ export function evaluateSnapshot(
       });
     } else if (rising) {
       const state = getAlertState(areaId);
+      const isoDate = latestReading.bucketIso?.slice(0, 10);
+      const shortDate = formatAlertDatePrefix(latestReading.bucketIso);
+      const alertId = isoDate && /^\d{4}-\d{2}-\d{2}$/.test(isoDate)
+        ? `${areaId}@${isoDate}_${latestReading.timestamp}`
+        : `${areaId}@${latestReading.timestamp}`;
+      const displayTs = shortDate ? `${shortDate} ${latestReading.timestamp}` : latestReading.timestamp;
       alerts.push({
-        id: `${areaId}@${latestReading.timestamp}`,
+        id: alertId,
         areaId,
         areaName: area.name,
         severity: harshWeather || changePercent >= 45 ? 'high' : 'medium',
@@ -466,7 +426,7 @@ export function evaluateSnapshot(
         latestCount: latest,
         previousCount: previous,
         changePercent,
-        timestamp: latestReading.timestamp,
+        timestamp: displayTs,
         acknowledged: state.acknowledged,
         resolved: state.resolved,
       });
@@ -475,14 +435,9 @@ export function evaluateSnapshot(
 
   const risingAreas = areas.filter((a) => a.rising);
   const latestTotal = areas.reduce((sum, a) => sum + (a.offline ? 0 : a.latestCount), 0);
-  const transit = extras?.transit ?? null;
-  const weatherStations = extras?.weatherStations ?? [];
 
   advisories.push(...evaluateWeatherAdvisories(weather, risingAreas, latestTotal));
-  advisories.push(...evaluateTransitAdvisory(transit));
-  advisories.push(...evaluateMicroClimateAdvisory(weatherStations));
-
-  const accessibility = evaluateAccessibilityComfort(areas, weather, transit);
+  const accessibility = evaluateAccessibilityComfort(areas, weather);
 
   return {
     timestamps,
@@ -491,8 +446,6 @@ export function evaluateSnapshot(
     alerts,
     advisories,
     weather,
-    weatherStations,
-    transit,
     accessibility,
     rule: `Flag an area when its latest 15-minute sample is at least ${RISING_THRESHOLD_PERCENT}% above the preceding sample (baseline ≥ ${MIN_BASELINE_FOR_RISE} people) and sensor signal is healthy.`,
     rulePercent: RISING_THRESHOLD_PERCENT,

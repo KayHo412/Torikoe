@@ -4,9 +4,6 @@ export type SensorKind =
   | 'weather_wind'
   | 'weather_wind_chill'
   | 'weather_rain'
-  | 'bus'
-  | 'tram'
-  | 'car'
   | 'bicycle'
   | 'roadway_pedestrian'
   | 'unknown';
@@ -59,29 +56,6 @@ export interface WeatherSnapshot {
   source: 'reality-twin-csv' | 'sandbox-override' | 'unavailable';
 }
 
-export interface WeatherStationReading {
-  stationId: string;
-  stationName: string;
-  zone: string;
-  temperatureC: number | null;
-  windSpeedMs: number | null;
-  windChillC: number | null;
-  source: 'reality-twin-csv' | 'sandbox-override';
-}
-
-export interface TransitSnapshot {
-  timestamp: string;
-  busesPer15Min: number | null;
-  previousBusesPer15Min: number | null;
-  tramsPer15Min: number | null;
-  previousTramsPer15Min: number | null;
-  carsPer15Min: number | null;
-  publicTransitTotal: number | null;
-  surgeDetected: boolean;
-  estimatedWaveEtaMin: number | null;
-  source: 'reality-twin-csv' | 'sandbox-override' | 'unavailable';
-}
-
 export interface AccessibilityComfortSummary {
   strollerPassability: 'smooth' | 'caution' | 'difficult';
   queueComfort: 'comfortable' | 'chilly' | 'harsh';
@@ -92,6 +66,7 @@ export interface AccessibilityComfortSummary {
   } | null;
   factors: string[];
   staffNoticeDraft: string;
+  staffNoticeDraftFi?: string;
 }
 
 export interface DataGap {
@@ -130,8 +105,16 @@ export interface LoadedFileSummary {
   gaps: LoadedFileGap[];
 }
 
+export interface AvailableDateOption {
+  date: string;
+  label: string;
+  slotCount: number;
+}
+
 export interface FullDaySeriesResponse {
   sourceLabel: string;
+  selectedDate?: string;
+  availableDates?: AvailableDateOption[];
   slots: Array<{
     index: number;
     timestamp: string;
@@ -160,12 +143,13 @@ export interface ReplaySlotSummary {
 export interface PedestrianDataSource {
   readonly label: string;
   readonly isSimulated: boolean;
-  getReadings(options?: { at?: string; index?: number }): PedestrianReading[];
-  getWeather?(options?: { at?: string; index?: number }): WeatherSnapshot | null;
-  getWeatherStations?(options?: { at?: string; index?: number }): WeatherStationReading[];
-  getTransit?(options?: { at?: string; index?: number }): TransitSnapshot | null;
-  getAvailableTimestamps?(): string[];
-  getDefaultTimestamp?(): string;
+  getReadings(options?: { at?: string; index?: number; date?: string }): PedestrianReading[];
+  getWeather?(options?: { at?: string; index?: number; date?: string }): WeatherSnapshot | null;
+  getAvailableTimestamps?(date?: string): string[];
+  getDefaultTimestamp?(date?: string): string;
+  getAvailableDates?(): AvailableDateOption[];
+  getDefaultDate?(): string;
+  getLabelForDate?(date?: string): string;
   getLoadedSensors?(): LoadedSensorSummary[];
   reload?(): void;
 }

@@ -1,22 +1,79 @@
-import { useMemo, useState } from 'react'
-import { Bot, Bus, CloudSnow, Wind, WifiOff } from 'lucide-react'
-import type { EvaluatedArea, OperationalAlert, TransitSnapshot, WeatherSnapshot } from '../../api/types'
-import { fmt, fmt1, pct } from '../../lib/format'
+import { useMemo, useState, type MouseEvent } from 'react'
+import {
+  Accessibility,
+  AlertTriangle,
+  Bot,
+  Crosshair,
+  ShieldCheck,
+  SignalLow,
+  ThermometerSnowflake,
+  Users,
+  WifiOff,
+  Wind,
+  X,
+} from 'lucide-react'
+import type { EvaluatedArea, OperationalAlert, WeatherSnapshot } from '../../api/types'
+import { fmt, pct } from '../../lib/format'
+import { deriveEntranceConditions, type ConditionIconKey, type ConditionTone } from './entranceConditions'
 import { ENTRANCES, ROBOT, SLOTS, SQUARE_PATH, STALLS, VIEWBOX, toPct, type SlotGeometry } from './mapLayout'
 
+function ConditionIcon({ icon, size = 10 }: { icon: ConditionIconKey; size?: number }) {
+  switch (icon) {
+    case 'wheelchair':
+      return <Accessibility size={size} strokeWidth={2} className="shrink-0" />
+    case 'slippery':
+      return <AlertTriangle size={size} strokeWidth={2} className="shrink-0" />
+    case 'cold':
+      return <ThermometerSnowflake size={size} strokeWidth={2} className="shrink-0" />
+    case 'wind':
+      return <Wind size={size} strokeWidth={2} className="shrink-0" />
+    case 'crowd':
+      return <Users size={size} strokeWidth={2} className="shrink-0" />
+    case 'calm':
+      return <ShieldCheck size={size} strokeWidth={2} className="shrink-0" />
+    case 'offline':
+      return <WifiOff size={size} strokeWidth={2} className="shrink-0" />
+    case 'signal':
+      return <SignalLow size={size} strokeWidth={2} className="shrink-0" />
+  }
+}
+
+const TONE_CLASS: Record<ConditionTone, string> = {
+  good: 'border-forest-600/25 bg-forest-50 text-forest-700',
+  warn: 'border-warn/35 bg-warn-soft text-warn-ink',
+  danger: 'border-danger/35 bg-danger-soft text-danger',
+  cool: 'border-sim/30 bg-sim-soft text-sim-ink',
+}
+
 export type RobotDecision = 'HOLD' | 'MOVE' | 'REROUTE'
+
+export interface MapRobotOverlay {
+  decision: RobotDecision
+  idealPathD: string | null
+  activePathD: string | null
+  rerouted: boolean
+  target: {
+    x: number
+    y: number
+    label: string
+    isCustom: boolean
+  }
+}
 
 interface Props {
   areas: EvaluatedArea[]
   alerts?: OperationalAlert[]
   weather?: WeatherSnapshot | null
-  transit?: TransitSnapshot | null
   focusedAreaId?: string | null
   onFocusArea?: (id: string | null) => void
+  openAreaIds?: string[]
+  onToggleArea?: (id: string) => void
   mode?: 'real' | 'simulated'
   baselineAreas?: EvaluatedArea[]
   maxRef?: Record<string, number>
-  robot?: { decision: RobotDecision }
+  robot?: MapRobotOverlay
+  pinMode?: boolean
+  onMapClick?: (svgX: number, svgY: number) => void
 }
 
 function level(a: EvaluatedArea, ref?: number) {
@@ -44,15 +101,21 @@ export default function KeskustoriMap({
   areas,
   alerts = [],
   weather,
-  transit,
   focusedAreaId,
   onFocusArea,
+  openAreaIds,
+  onToggleArea,
   mode = 'real',
   baselineAreas,
   maxRef,
   robot,
+  pinMode = false,
+  onMapClick,
 }: Props) {
   const [hover, setHover] = useState<string | null>(null)
+  const [dismissedHover, setDismissedHover] = useState<string | null>(null)
+  const [internalOpen, setInternalOpen] = useState<string[]>([])
+  const openSet = useMemo(() => new Set(openAreaIds ?? internalOpen), [openAreaIds, internalOpen])
   const corridors = useMemo(() => areas.filter((a) => a.mapSlot !== 'ambient'), [areas])
   const slotIndex = useMemo(() => {
     const seen: Record<string, number> = {}
@@ -66,14 +129,34 @@ export default function KeskustoriMap({
   const monitoredSlots = new Set(corridors.map((a) => a.mapSlot))
   const active = hover ?? focusedAreaId ?? null
   const sim = mode === 'simulated'
-  const hovered = corridors.find((a) => a.id === hover)
+
+  function toggleBox(id: string) {
+    const willOpen = !openSet.has(id)
+    if (onToggleArea) {
+      onToggleArea(id)
+    } else {
+      setInternalOpen((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))
+    }
+    setDismissedHover(willOpen ? null : id)
+    onFocusArea?.(willOpen ? id : focusedAreaId === id ? null : focusedAreaId ?? null)
+  }
+
+  function handleSvgClick(e: MouseEvent<SVGSVGElement>) {
+    if (!pinMode || !onMapClick) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
+    const svgX = VIEWBOX.x + ((e.clientX - rect.left) / rect.width) * VIEWBOX.w
+    const svgY = VIEWBOX.y + ((e.clientY - rect.top) / rect.height) * VIEWBOX.h
+    onMapClick(svgX, svgY)
+  }
 
   return (
-    <div>
-      <div className="relative w-full select-none" style={{ aspectRatio: `${VIEWBOX.w} / ${VIEWBOX.h}` }}>
+    <div className="overflow-hidden">
+      <div className="relative w-full select-none overflow-hidden" style={{ aspectRatio: `${VIEWBOX.w} / ${VIEWBOX.h}` }}>
       <svg
         viewBox={`${VIEWBOX.x} ${VIEWBOX.y} ${VIEWBOX.w} ${VIEWBOX.h}`}
-        className="absolute inset-0 h-full w-full"
+        className={`absolute inset-0 h-full w-full ${pinMode ? 'cursor-crosshair' : ''}`}
+        onClick={handleSvgClick}
         role="img"
         aria-label="Schematic top-down view of Keskustori with monitored pedestrian corridors"
       >
@@ -136,34 +219,35 @@ export default function KeskustoriMap({
           </text>
         </g>
 
-        {/* Square */}
-        <path d={SQUARE_PATH} fill={sim ? '#fafbfe' : '#fcfbf8'} stroke={sim ? '#cdd2e4' : '#ddd7ca'} strokeWidth="3" filter="url(#soft)" />
+        {/* Square base fill */}
+        <path d={SQUARE_PATH} fill={sim ? '#fafbfe' : '#fcfbf8'} filter="url(#soft)" />
+
+        {/* Everything inside Keskustori is strictly clipped to SQUARE_PATH so zero boxes or lines overflow */}
         <g clipPath="url(#square-clip)">
           <rect x="60" y="240" width="1820" height="960" fill="url(#grid)" />
-        </g>
 
-        {/* Official 4 green entrance gate brackets */}
-        <g fill="none" stroke="#2d7558" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.45">
-          {/* NW Kauppakatu gate */}
-          <path d="M278 338 L314 274" />
-          {/* NE Vanha kirkko gate */}
-          <path d="M1145 445 L1225 445" />
-          {/* SW Raatihuone gate */}
-          <path d="M264 934 L318 986" />
-          {/* SE Hämeenkatu / Teatteri gate */}
-          <path d="M1678 1152 L1752 1084" />
-        </g>
+          {/* Official 4 green entrance gate brackets */}
+          <g fill="none" stroke="#2d7558" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.45">
+            {/* NW Kauppakatu gate */}
+            <path d="M278 338 L314 274" />
+            {/* NE Vanha kirkko gate */}
+            <path d="M1145 445 L1225 445" />
+            {/* SW Raatihuone gate */}
+            <path d="M264 934 L318 986" />
+            {/* SE Hämeenkatu / Teatteri gate */}
+            <path d="M1678 1152 L1752 1084" />
+          </g>
 
         {/* Operational zones & official 2026 landmarks */}
         <g>
           {/* Service Area · HUOLTOALUE + WC + STAFF */}
           <rect x="1365" y="452" width="420" height="88" rx="6" fill="#f3f1ec" stroke="#c9c4b8" strokeWidth="2" strokeDasharray="10 8" />
-          <rect x="1552" y="458" width="84" height="30" rx="4" fill="#ebe5d7" stroke="#d9d0be" strokeWidth="1.5" />
-          <text x="1594" y="478" textAnchor="middle" fontSize="13" fontWeight="600" fill="#7c6a4c">WC</text>
-          <rect x="1674" y="458" width="98" height="30" rx="4" fill="#ebe5d7" stroke="#d9d0be" strokeWidth="1.5" />
-          <text x="1723" y="478" textAnchor="middle" fontSize="13" fontWeight="600" fill="#7c6a4c">STAFF</text>
-          <text x="1645" y="524" textAnchor="middle" className="fill-muted" fontSize="13.5" fontWeight="600" letterSpacing="2">
-            SERVICE AREA · HUOLTOALUE
+          <rect x="1485" y="458" width="72" height="28" rx="4" fill="#ebe5d7" stroke="#d9d0be" strokeWidth="1.5" />
+          <text x="1521" y="472" textAnchor="middle" dominantBaseline="central" fontSize="12.5" fontWeight="600" fill="#7c6a4c">WC</text>
+          <rect x="1572" y="458" width="88" height="28" rx="4" fill="#ebe5d7" stroke="#d9d0be" strokeWidth="1.5" />
+          <text x="1616" y="472" textAnchor="middle" dominantBaseline="central" fontSize="12.5" fontWeight="600" fill="#7c6a4c">STAFF</text>
+          <text x="1548" y="514" textAnchor="middle" dominantBaseline="central" className="fill-muted" fontSize="12.5" fontWeight="600" letterSpacing="1.6">
+            HUOLTOALUE
           </text>
 
           {/* Glögi restaurant · 58 (stepped L-shape + terrace + 2 hexagonal huts) */}
@@ -175,7 +259,7 @@ export default function KeskustoriMap({
             strokeLinejoin="round"
           />
           <rect x="1442" y="732" width="106" height="50" rx="4" fill="#e9dcc3" stroke="#d9c9aa" strokeWidth="1.5" />
-          <text x="1495" y="762" textAnchor="middle" fontSize="12.5" fontWeight="600" fill="#7c6a4c" letterSpacing="1">
+          <text x="1495" y="757" textAnchor="middle" dominantBaseline="central" fontSize="12" fontWeight="600" fill="#7c6a4c" letterSpacing="1">
             TERRACE
           </text>
           {/* Two hexagonal outdoor huts */}
@@ -188,20 +272,20 @@ export default function KeskustoriMap({
               strokeWidth="2"
             />
           ))}
-          <text x="1540" y="638" textAnchor="middle" fontSize="19" fontWeight="600" fill="#7c6a4c">
+          <text x="1540" y="630" textAnchor="middle" dominantBaseline="central" fontSize="19" fontWeight="600" fill="#7c6a4c">
             Glögi restaurant
           </text>
-          <text x="1540" y="662" textAnchor="middle" fontSize="14.5" fill="#9a8a6d">
+          <text x="1540" y="658" textAnchor="middle" dominantBaseline="central" fontSize="14" fill="#9a8a6d">
             58 · Glögiravintola
           </text>
 
           {/* Donut café · 57 (clean rotated rectangle aligned after Stall 4) */}
           <g transform="rotate(15 808 524)">
             <rect x="692" y="472" width="232" height="104" rx="8" fill="#f2ebdd" stroke="#dfd3bc" strokeWidth="2" />
-            <text x="808" y="520" textAnchor="middle" fontSize="17" fontWeight="600" fill="#7c6a4c">
+            <text x="808" y="514" textAnchor="middle" dominantBaseline="central" fontSize="17" fontWeight="600" fill="#7c6a4c">
               Donut Café · 57
             </text>
-            <text x="808" y="541" textAnchor="middle" fontSize="12.5" fill="#9a8a6d">
+            <text x="808" y="538" textAnchor="middle" dominantBaseline="central" fontSize="12.5" fill="#9a8a6d">
               Munkkikahvila
             </text>
           </g>
@@ -209,11 +293,11 @@ export default function KeskustoriMap({
           {/* NW Staff & Info (+) huts parallel to Stalls 2–4 */}
           <g transform="rotate(32 532 308)">
             <rect x="488" y="290" width="88" height="36" rx="4" fill="#ebe5d7" stroke="#d9d0be" strokeWidth="1.5" />
-            <text x="532" y="313" textAnchor="middle" fontSize="13" fontWeight="600" fill="#7c6a4c">STAFF</text>
+            <text x="532" y="308" textAnchor="middle" dominantBaseline="central" fontSize="13" fontWeight="600" fill="#7c6a4c">STAFF</text>
           </g>
           <g transform="rotate(32 624 366)">
             <rect x="572" y="348" width="104" height="36" rx="4" fill="#e5efe9" stroke="#bfd6c8" strokeWidth="1.5" />
-            <text x="624" y="371" textAnchor="middle" fontSize="13.5" fontWeight="700" fill="#1f5a43">INFO +</text>
+            <text x="624" y="366" textAnchor="middle" dominantBaseline="central" fontSize="13.5" fontWeight="700" fill="#1f5a43">INFO +</text>
           </g>
 
           {/* Fountain (west courtyard concentric ice-blue ring) */}
@@ -227,19 +311,31 @@ export default function KeskustoriMap({
             opacity="0.88"
           />
 
-          {/* Aito Sauna · 59 (3 crisp dark structures) */}
-          <rect x="888" y="1014" width="96" height="32" rx="3" fill="#3a423f" opacity="0.82" />
-          <rect x="888" y="1062" width="96" height="32" rx="3" fill="#3a423f" opacity="0.82" />
-          <rect x="992" y="1062" width="66" height="32" rx="3" fill="#3a423f" opacity="0.82" />
-          <text x="955" y="998" textAnchor="middle" fontSize="14.5" fontWeight="600" fill="#6b716d">
-            Aito Sauna · 59
+          {/* Aito Sauna · 59 (3 crisp dark structures matching official 2026 map) */}
+          <text x="940" y="978" textAnchor="middle" dominantBaseline="central" fontSize="14.5" fontWeight="700" fill="#525855">
+            59
+          </text>
+          <text x="940" y="996" textAnchor="middle" dominantBaseline="central" fontSize="10.5" fontWeight="600" letterSpacing="0.8" fill="#6b716d">
+            AITO SAUNA
+          </text>
+          <rect x="888" y="1014" width="96" height="32" rx="3" fill="#2c3330" />
+          <text x="936" y="1030" textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="600" letterSpacing="0.5" fill="#ffffff">
+            PUKUHUONE
+          </text>
+          <rect x="888" y="1062" width="96" height="32" rx="3" fill="#2c3330" />
+          <text x="936" y="1078" textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="600" letterSpacing="0.5" fill="#ffffff">
+            PUKUHUONE
+          </text>
+          <rect x="992" y="1062" width="66" height="32" rx="3" fill="#2c3330" />
+          <text x="1025" y="1078" textAnchor="middle" dominantBaseline="central" fontSize="11" fontWeight="600" letterSpacing="0.5" fill="#ffffff">
+            SAUNA
           </text>
 
           {/* Southeast entertainment plaza: Red pavilion, Stage, Blue circle, Carousel · 61 */}
           <circle cx="1396" cy="1008" r="32" fill="#e8d0cc" stroke="#dbb8b2" strokeWidth="1.5" />
           <g transform="rotate(-22 1514 1006)">
             <rect x="1472" y="976" width="84" height="60" rx="5" fill="#efe4cf" stroke="#dccba9" strokeWidth="1.8" />
-            <text x="1514" y="1011" textAnchor="middle" fontSize="15" fontWeight="600" fill="#7c6a4c">
+            <text x="1514" y="1006" textAnchor="middle" dominantBaseline="central" fontSize="15" fontWeight="600" fill="#7c6a4c">
               Stage
             </text>
           </g>
@@ -262,7 +358,7 @@ export default function KeskustoriMap({
               />
             ))}
             <circle cx="1736" cy="892" r="16" fill="#f1e5cf" />
-            <text x="1736" y="897" textAnchor="middle" fontSize="14.5" fontWeight="600" fill="#7c6a4c">
+            <text x="1736" y="892" textAnchor="middle" dominantBaseline="central" fontSize="14" fontWeight="600" fill="#7c6a4c">
               61
             </text>
           </g>
@@ -271,7 +367,7 @@ export default function KeskustoriMap({
           <rect x="1232" y="454" width="36" height="24" rx="3" fill="#eee7d8" stroke="#dcd2be" strokeWidth="1.5" transform="rotate(24 1250 466)" />
         </g>
 
-        {/* Stalls (57 numbered wooden huts with crisp upright numbers) */}
+        {/* Stalls (57 numbered wooden huts with mathematically centered upright numbers) */}
         <g>
           {STALLS.map(([n, cx, cy, r, w = 64, h = 36]) => (
             <g key={n} transform={`rotate(${r} ${cx} ${cy})`}>
@@ -287,9 +383,10 @@ export default function KeskustoriMap({
               />
               <text
                 x={cx}
-                y={cy + 5}
+                y={cy}
                 textAnchor="middle"
-                fontSize="14"
+                dominantBaseline="central"
+                fontSize="13.5"
                 fill="#8e8574"
                 fontWeight="600"
                 transform={`rotate(${-r} ${cx} ${cy})`}
@@ -298,14 +395,6 @@ export default function KeskustoriMap({
               </text>
             </g>
           ))}
-        </g>
-
-        {/* Street labels */}
-        <g className="fill-faint" fontSize="16" fontWeight="600" letterSpacing="3">
-          <text x="300" y="1236">HÄMEENKATU</text>
-          <text x="1878" y="760" transform="rotate(90 1878 760)" textAnchor="middle" fontSize="14">
-            TAMPEREEN TEATTERI
-          </text>
         </g>
 
         {/* Unmonitored entrances */}
@@ -318,28 +407,33 @@ export default function KeskustoriMap({
           </g>
         ))}
 
-        {/* Robot routes (simulated) */}
-        {robot && (
-          <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-            <path
-              d={ROBOT.alternative}
-              stroke="#4b5a8c"
-              strokeWidth={robot.decision === 'REROUTE' ? 6 : 3.5}
-              strokeDasharray="4 12"
-              opacity={robot.decision === 'REROUTE' ? 0.95 : 0.35}
-            />
-            <path
-              d={ROBOT.planned}
-              stroke="#4b5a8c"
-              strokeWidth={robot.decision === 'MOVE' ? 6 : 3.5}
-              strokeDasharray="14 10"
-              opacity={robot.decision === 'REROUTE' ? 0.3 : 0.9}
-            />
-          </g>
-        )}
+        {/* Robot dynamic A* routes & corridors */}
+        <g>
+          {robot && (
+            <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+              {robot.idealPathD && (robot.rerouted || robot.decision === 'HOLD') && (
+                <path
+                  d={robot.idealPathD}
+                  stroke={robot.decision === 'HOLD' ? '#b77911' : '#344675'}
+                  strokeWidth={3.5}
+                  strokeDasharray="4 10"
+                  opacity={0.35}
+                />
+              )}
+              {robot.activePathD && robot.decision !== 'HOLD' && (
+                <path
+                  d={robot.activePathD}
+                  stroke="#344675"
+                  strokeWidth={6}
+                  strokeDasharray={robot.rerouted ? '10 8' : '14 10'}
+                  opacity={0.92}
+                />
+              )}
+            </g>
+          )}
 
-        {/* Corridors */}
-        {corridors.map((a) => {
+          {/* Corridors (clipped cleanly at Keskustori square boundary) */}
+          {corridors.map((a) => {
           const geo = SLOTS[a.mapSlot as keyof typeof SLOTS]
           if (!geo) return null
           const k = slotIndex[a.id] ?? 0
@@ -348,17 +442,29 @@ export default function KeskustoriMap({
           const color = a.offline ? '#c9c4b8' : flowColor(l)
           const base = baselineAreas?.find((b) => b.id === a.id)
           const fwd = geo.flowToCenter || isForward(geo, a.direction)
-          const dimmed = active && active !== a.id
+          const dimmed = Boolean(hover && hover !== a.id)
+          const isOpen = openSet.has(a.id)
           const speed = Math.max(0.6, 2.6 - l * 2)
           return (
             <g
               key={a.id}
               transform={`translate(${geo.stack[0] * k} ${geo.stack[1] * k})`}
-              opacity={dimmed ? 0.4 : 1}
-              className="cursor-pointer transition-opacity duration-300"
-              onMouseEnter={() => setHover(a.id)}
-              onMouseLeave={() => setHover(null)}
-              onClick={() => onFocusArea?.(focusedAreaId === a.id ? null : a.id)}
+              opacity={dimmed ? 0.45 : 1}
+              className={pinMode ? 'cursor-crosshair transition-opacity duration-200' : 'cursor-pointer transition-opacity duration-200'}
+              onMouseEnter={() => {
+                if (pinMode) return
+                setHover(a.id)
+                if (dismissedHover === a.id) setDismissedHover(null)
+              }}
+              onMouseLeave={() => {
+                setHover((cur) => (cur === a.id ? null : cur))
+                setDismissedHover((cur) => (cur === a.id ? null : cur))
+              }}
+              onClick={(e) => {
+                if (pinMode) return
+                e.stopPropagation()
+                toggleBox(a.id)
+              }}
             >
               <path d={geo.path} fill="none" stroke="transparent" strokeWidth="56" />
               {base && !base.offline && (
@@ -403,52 +509,116 @@ export default function KeskustoriMap({
                   markerStart={!fwd || twoWay(a.direction) ? 'url(#chev)' : undefined}
                 />
               )}
-              {/* Sensor node */}
-              <g transform={`translate(${geo.node[0]} ${geo.node[1]})`}>
+              {/* Clickable sensor node circle (toggles entrance details box) */}
+              <g
+                transform={`translate(${geo.node[0]} ${geo.node[1]})`}
+                data-entrance-node={a.id}
+                role="button"
+                tabIndex={pinMode ? -1 : 0}
+                aria-label={`${isOpen ? 'Hide' : 'Show'} ${a.name} details`}
+                aria-expanded={isOpen}
+                onKeyDown={(e) => {
+                  if (!pinMode && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault()
+                    toggleBox(a.id)
+                  }
+                }}
+              >
+                <title>{`${a.name} — click circle to ${isOpen ? 'hide' : 'show'} details`}</title>
+                <circle r="32" fill="transparent" />
                 {a.rising && !a.offline && (
                   <circle r="26" fill="none" stroke={alertByArea[a.id]?.severity === 'high' ? '#b23a32' : '#c98a1b'} strokeWidth="5" className="animate-pulse-ring origin-center [transform-box:fill-box]" />
                 )}
-                <circle r="15" fill="#fff" stroke={a.offline ? '#b23a32' : a.sampleCount < 15 ? '#c98a1b' : '#1f5a43'} strokeWidth="4" />
+                <circle r="16" fill="#fff" stroke={a.offline ? '#b23a32' : a.sampleCount < 15 ? '#c98a1b' : '#1f5a43'} strokeWidth="4" />
                 {a.offline ? (
                   <path d="M-7 -7 L7 7" stroke="#b23a32" strokeWidth="4" strokeLinecap="round" />
                 ) : (
-                  <circle r="6" fill={a.sampleCount < 15 ? '#c98a1b' : '#2d7558'} />
+                  <circle r="6.5" fill={a.sampleCount < 15 ? '#c98a1b' : '#2d7558'} />
                 )}
-                {active === a.id && <circle r="24" fill="none" stroke="#1c2321" strokeWidth="2.5" />}
+                {(active === a.id || isOpen) && (
+                  <circle
+                    r="23"
+                    fill="none"
+                    stroke="#1c2321"
+                    strokeWidth={isOpen ? '3' : '2'}
+                    strokeDasharray={isOpen ? undefined : '5 4'}
+                  />
+                )}
               </g>
             </g>
           )
         })}
+        </g>
 
-        {/* Robot */}
+        {/* Robot hold point, destination pin & animated unit */}
         {robot && (
           <g>
+            {/* Hold point H in HUOLTOALUE */}
             <g transform={`translate(${ROBOT.holdPoint[0]} ${ROBOT.holdPoint[1]})`}>
-              <rect x="-17" y="-17" width="34" height="34" rx="8" fill={robot.decision === 'HOLD' ? '#c98a1b' : '#fff'} stroke="#c98a1b" strokeWidth="3" />
-              <text y="7" textAnchor="middle" fontSize="19" fontWeight="700" fill={robot.decision === 'HOLD' ? '#fff' : '#c98a1b'}>
+              <rect x="-16" y="-16" width="32" height="32" fill={robot.decision === 'HOLD' ? '#b77911' : '#fff'} stroke="#b77911" strokeWidth="3" />
+              <text y="0" textAnchor="middle" dominantBaseline="central" fontSize="18" fontWeight="700" fill={robot.decision === 'HOLD' ? '#fff' : '#b77911'}>
                 H
               </text>
             </g>
-            <g key={robot.decision}>
-              {robot.decision !== 'HOLD' ? (
+
+            {/* Target pin marker */}
+            <g transform={`translate(${robot.target.x} ${robot.target.y})`}>
+              <circle
+                r="24"
+                fill="none"
+                stroke={robot.decision === 'HOLD' ? '#b77911' : '#344675'}
+                strokeWidth="2.5"
+                strokeDasharray="5 4"
+                opacity="0.85"
+              />
+              <path d="M-30 0 L-14 0 M14 0 L30 0 M0 -30 L0 -14 M0 14 L0 30" stroke={robot.decision === 'HOLD' ? '#b77911' : '#344675'} strokeWidth="2.5" />
+              <rect
+                x="-8"
+                y="-8"
+                width="16"
+                height="16"
+                fill={robot.decision === 'HOLD' ? '#b77911' : '#344675'}
+                stroke="#fff"
+                strokeWidth="3"
+              />
+            </g>
+
+            {/* Animated Puhdas-01 unit */}
+            <g key={`${robot.decision}-${robot.activePathD ?? 'hold'}`}>
+              {robot.decision !== 'HOLD' && robot.activePathD ? (
                 <g>
-                  <circle r="24" fill="#4b5a8c" opacity="0.18" />
-                  <circle r="15" fill="#4b5a8c" stroke="#fff" strokeWidth="4" />
-                  <animateMotion dur="16s" repeatCount="indefinite" path={robot.decision === 'MOVE' ? ROBOT.planned : ROBOT.alternative} rotate="auto" />
+                  <circle r="22" fill="#344675" opacity="0.2" />
+                  <circle r="13" fill="#344675" stroke="#fff" strokeWidth="3.5" />
+                  <animateMotion dur="12s" repeatCount="indefinite" path={robot.activePathD} rotate="auto" />
                 </g>
               ) : (
                 <g transform={`translate(${ROBOT.holdPoint[0] + 34} ${ROBOT.holdPoint[1] - 28})`}>
-                  <circle r="24" fill="#4b5a8c" opacity="0.18" className="animate-pulse-ring origin-center [transform-box:fill-box]" />
-                  <circle r="15" fill="#4b5a8c" stroke="#fff" strokeWidth="4" />
+                  <circle r="22" fill="#344675" opacity="0.2" className="animate-pulse-ring origin-center [transform-box:fill-box]" />
+                  <circle r="13" fill="#344675" stroke="#fff" strokeWidth="3.5" />
                 </g>
               )}
             </g>
           </g>
         )}
+        </g>
+
+        {/* Crisp Keskustori square border rendered cleanly on top of clipped interior */}
+        <path d={SQUARE_PATH} fill="none" stroke={sim ? '#cdd2e4' : '#ddd7ca'} strokeWidth="3" pointerEvents="none" />
+
+        {/* Street labels outside Keskustori square */}
+        <g className="fill-faint" fontSize="16" fontWeight="600" letterSpacing="3">
+          <text x="300" y="1235" dominantBaseline="central">HÄMEENKATU</text>
+          <text x="1872" y="798" transform="rotate(90 1872 798)" textAnchor="middle" dominantBaseline="central" fontSize="14">
+            TAMPEREEN TEATTERI
+          </text>
+        </g>
       </svg>
 
-      {/* HTML overlay: corridor chips (desktop/tablet; mobile uses clean 2x2 grid below map to prevent overlap) */}
+      {/* HTML overlay: entrance detail boxes (hover to preview, click lane circle to toggle pinned) */}
       {corridors.map((a) => {
+        const isPinned = openSet.has(a.id)
+        const isHoverPreview = !isPinned && !pinMode && hover === a.id && dismissedHover !== a.id
+        if (!isPinned && !isHoverPreview) return null
         const geo = SLOTS[a.mapSlot as keyof typeof SLOTS]
         if (!geo) return null
         const k = slotIndex[a.id] ?? 0
@@ -456,113 +626,96 @@ export default function KeskustoriMap({
         const al = alertByArea[a.id]
         const tx = geo.labelAlign === 'right' ? '-100%' : geo.labelAlign === 'left' ? '0' : '-50%'
         const high = al?.severity === 'high'
+        const conditions = deriveEntranceConditions(a, weather, al)
         return (
-          <button
+          <div
             key={a.id}
-            type="button"
-            onMouseEnter={() => setHover(a.id)}
-            onMouseLeave={() => setHover(null)}
-            onClick={() => onFocusArea?.(focusedAreaId === a.id ? null : a.id)}
-            className={`absolute z-10 hidden border bg-white px-2 py-1 text-left transition-colors sm:block ${
+            data-entrance-box={a.id}
+            data-pinned={isPinned ? 'true' : 'false'}
+            onMouseEnter={() => isPinned && setHover(a.id)}
+            onMouseLeave={() => isPinned && setHover(null)}
+            className={`absolute z-20 hidden w-[198px] border bg-white px-2 py-1.5 text-left sm:block ${
+              isHoverPreview ? 'pointer-events-none' : ''
+            } ${
               active === a.id ? 'border-ink' : a.rising ? (high ? 'border-danger' : 'border-warn') : 'border-line-strong'
-            } ${hover && hover !== a.id ? 'opacity-65' : ''}`}
+            }`}
             style={{ left: p.left, top: p.top, transform: `translate(${tx}, -50%)` }}
           >
-            <span className="flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5" style={{ background: a.offline ? '#c5c1b5' : flowColor(level(a, maxRef?.[a.id])) }} />
-              <span className="text-[10.5px] font-medium leading-tight whitespace-nowrap text-ink-2">{a.name}</span>
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="h-1.5 w-1.5 shrink-0" style={{ background: a.offline ? '#c5c1b5' : flowColor(level(a, maxRef?.[a.id])) }} />
+                <span className="truncate text-[10.5px] font-semibold leading-none text-ink">{a.name}</span>
+              </div>
+              {isPinned ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    toggleBox(a.id)
+                  }}
+                  aria-label={`Close ${a.name} details`}
+                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center text-faint hover:bg-canvas hover:text-ink"
+                >
+                  <X size={10} />
+                </button>
+              ) : (
+                <span className="shrink-0 font-mono text-[8.5px] uppercase tracking-wider text-faint">Click to pin</span>
+              )}
+            </div>
+
+            <div className="mt-1 flex items-baseline justify-between gap-2 whitespace-nowrap">
               {a.offline ? (
-                <span className="border border-line bg-canvas px-1 font-mono text-[8.5px] font-bold tracking-wider text-muted">OFFLINE</span>
-              ) : a.rising ? (
-                <span className={`px-1 font-mono text-[8.5px] font-bold tracking-wider text-white ${high ? 'bg-danger' : 'bg-warn'}`}>RISING</span>
-              ) : null}
-            </span>
-            <span className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
-              {a.offline ? (
-                <span className="flex items-center gap-1 text-[11.5px] font-semibold text-muted">
-                  <WifiOff size={11} /> No data
+                <span className="flex items-center gap-1 font-mono text-[11px] font-semibold text-danger">
+                  <WifiOff size={10} /> No data
                 </span>
               ) : (
                 <>
-                  <span className="font-mono text-[12.5px] font-semibold tnum text-ink">{fmt(a.latestCount)}</span>
-                  <span className="font-mono text-[9.5px] text-faint">/15m</span>
-                  <span className={`font-mono text-[10.5px] font-semibold tnum ${a.rising ? (high ? 'text-danger' : 'text-warn-ink') : 'text-muted'}`}>{pct(a.changePercent)}</span>
+                  <div className="flex items-baseline gap-1">
+                    <span className="font-mono text-[13px] font-semibold leading-none tnum text-ink">{fmt(a.latestCount)}</span>
+                    <span className="font-mono text-[9px] text-faint">/15m</span>
+                    <span className={`font-mono text-[10px] font-semibold tnum ${a.rising ? (high ? 'text-danger' : 'text-warn-ink') : 'text-muted'}`}>
+                      {pct(a.changePercent)}
+                    </span>
+                  </div>
+                  <span className="font-mono text-[9px] tnum text-faint">
+                    prev {fmt(a.previousCount)}
+                  </span>
                 </>
               )}
-            </span>
-          </button>
+            </div>
+
+            {/* Situational condition icons */}
+            <div className="mt-1.5 flex flex-wrap gap-1 border-t border-line pt-1.5">
+              {conditions.map((c) => (
+                <span
+                  key={c.id}
+                  title={c.detail}
+                  className={`inline-flex items-center gap-1 border px-1 py-0.5 font-mono text-[9px] font-medium leading-none ${TONE_CLASS[c.tone]}`}
+                >
+                  <ConditionIcon icon={c.icon} size={9.5} />
+                  {c.label}
+                </span>
+              ))}
+            </div>
+          </div>
         )
       })}
 
-      {/* Weather readout */}
-      {weather !== undefined && (
-        <div className="absolute z-10 whitespace-nowrap border border-line-strong bg-white px-2.5 py-1.5" style={{ ...toPct(1895, 240), transform: 'translateX(-100%)' }}>
-          <div className="font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-faint">{weather?.stationName ?? 'Weather station'}</div>
-          <div className="mt-0.5 flex items-center gap-2.5 font-mono text-[12px] font-semibold tnum text-ink">
-            <span className="flex items-center gap-1">
-              <CloudSnow size={13} className="text-forest-600" />
-              {fmt1(weather?.temperatureC)} °C
-            </span>
-            <span className="flex items-center gap-1">
-              <Wind size={13} className="text-forest-600" />
-              {fmt1(weather?.windSpeedMs)} m/s
-            </span>
-          </div>
-        </div>
-      )}
-
       {robot && (
-        <div className="absolute z-10 hidden items-center gap-1.5 whitespace-nowrap border border-sim bg-sim px-2 py-1 font-mono text-[10.5px] font-semibold text-white sm:flex" style={{ ...toPct(1895, 404), transform: 'translate(-100%, -50%)' }}>
-          <Bot size={12} /> Puhdas-01 · {robot.decision}
-        </div>
-      )}
-
-      {/* Transit wave tag above Keskustori tram & bus stop */}
-      {transit?.surgeDetected && (
         <div
-          className="absolute z-10 hidden items-center gap-1.5 whitespace-nowrap border border-warn bg-warn-soft px-2 py-1 font-mono text-[10px] font-semibold text-warn-ink sm:flex"
-          style={{ ...toPct(835, 1212), transform: 'translate(-50%, -100%)' }}
+          className="absolute z-10 hidden items-center gap-1.5 whitespace-nowrap border border-sim bg-sim px-2.5 py-1 font-mono text-[10px] font-semibold leading-none text-white sm:flex"
+          style={{ ...toPct(1572, 422), transform: 'translate(-50%, -100%)' }}
         >
-          <Bus size={11} />
-          Transit wave · ~{transit.estimatedWaveEtaMin ?? 10} min
+          <Bot size={11} /> Puhdas-01 · {robot.decision}
         </div>
       )}
 
-      {/* Hover tooltip */}
-      {hovered && (() => {
-        const geo = SLOTS[hovered.mapSlot as keyof typeof SLOTS]
-        if (!geo) return null
-        const kk = slotIndex[hovered.id] ?? 0
-        const p = toPct(geo.node[0] + geo.stack[0] * kk, geo.node[1] + geo.stack[1] * kk)
-        const below = parseFloat(p.top) < 40
-        return (
-          <div
-            className="pointer-events-none absolute z-20 w-60 border border-ink bg-white p-3"
-            style={{ left: p.left, top: p.top, transform: `translate(-50%, ${below ? '24px' : 'calc(-100% - 24px)'})` }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-display text-[13px] font-semibold">{hovered.name}</span>
-              <span className="truncate font-mono text-[10px] text-muted">{hovered.sensorId}</span>
-            </div>
-            <div className="mt-0.5 text-[11px] text-muted">
-              {geo.entrance}
-              {hovered.direction ? ` · ${hovered.direction}` : ''}
-            </div>
-            <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-line pt-2 text-[11.5px]">
-              <dt className="text-muted">Readings / 15m</dt>
-              <dd className="text-right font-mono font-semibold tnum">{hovered.offline ? 'No data' : fmt(hovered.latestCount)}</dd>
-              <dt className="text-muted">Previous</dt>
-              <dd className="text-right font-mono tnum">{fmt(hovered.previousCount)}</dd>
-              <dt className="text-muted">Change</dt>
-              <dd className="text-right font-mono tnum">{hovered.offline ? '—' : pct(hovered.changePercent)}</dd>
-              <dt className="text-muted">Samples</dt>
-              <dd className={`text-right font-mono tnum ${hovered.sampleCount < 15 ? 'text-warn-ink' : ''}`}>{hovered.sampleCount}/15</dd>
-              <dt className="text-muted">Projected +15m</dt>
-              <dd className="text-right font-mono tnum">{hovered.offline ? '—' : fmt(hovered.projection.in15Min)}</dd>
-            </dl>
-          </div>
-        )
-      })()}
+      {/* Pin-mode instruction banner */}
+      {pinMode && (
+        <div className="pointer-events-none absolute left-1/2 top-2.5 z-20 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap border border-sim bg-sim px-3 py-1 font-mono text-[11px] font-semibold text-white">
+          <Crosshair size={12} /> Click anywhere on Keskustori to pin Puhdas-01 destination
+        </div>
+      )}
       </div>
 
       {/* Mobile-only compact entrance grid below map (zero overlapping map chips on <640px screens) */}
@@ -570,6 +723,7 @@ export default function KeskustoriMap({
         {corridors.map((a) => {
           const al = alertByArea[a.id]
           const high = al?.severity === 'high'
+          const conditions = deriveEntranceConditions(a, weather, al)
           return (
             <button
               key={a.id}
@@ -591,6 +745,18 @@ export default function KeskustoriMap({
                     {pct(a.changePercent)}
                   </span>
                 )}
+              </div>
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {conditions.slice(0, 3).map((c) => (
+                  <span
+                    key={c.id}
+                    title={c.detail}
+                    className={`inline-flex items-center gap-1 border px-1 py-0.5 font-mono text-[8.5px] font-medium leading-none ${TONE_CLASS[c.tone]}`}
+                  >
+                    <ConditionIcon icon={c.icon} size={9} />
+                    {c.label}
+                  </span>
+                ))}
               </div>
             </button>
           )

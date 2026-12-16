@@ -1,4 +1,4 @@
-import { Bus, CloudSnow, FlaskConical, Sun, Thermometer, Users, WifiOff, Zap } from 'lucide-react'
+import { CloudSnow, FlaskConical, Sun, Thermometer, Users, WifiOff, Zap } from 'lucide-react'
 import type { SandboxPreset } from '../../api/types'
 
 const ICONS: Record<string, typeof Sun> = {
@@ -8,14 +8,6 @@ const ICONS: Record<string, typeof Sun> = {
   zap: Zap,
   'wifi-off': WifiOff,
   thermometer: Thermometer,
-  bus: Bus,
-}
-const BY_ID: Record<string, typeof Sun> = {
-  'normal-afternoon': Sun,
-  'walkway-surge': Users,
-  'extreme-winter': CloudSnow,
-  'combined-peak': Zap,
-  'sensor-failure': WifiOff,
 }
 
 export default function ScenarioPicker({
@@ -35,7 +27,7 @@ export default function ScenarioPicker({
       <div className="flex items-center gap-1 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
         <span className="mr-1.5 shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-faint">Presets</span>
         {presets.map((p) => {
-          const Icon = (p.icon && ICONS[p.icon]) || BY_ID[p.id] || FlaskConical
+          const Icon = (p.icon && ICONS[p.icon]) || FlaskConical
           const sel = selected === p.id
           return (
             <button

@@ -28,8 +28,8 @@ export default function ProjectionChart({ areas, timestamps }: { areas: Evaluate
     <section className="bg-surface">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5 sm:px-5">
         <TrendingUp size={14} strokeWidth={1.75} className="text-muted" />
-        <h2 className="font-display text-[13px] font-semibold">15- & 30-min trend projection</h2>
-        <span className="ml-auto font-mono text-[10.5px] text-faint">Linear trend heuristic</span>
+        <h2 className="font-display text-[13px] font-semibold">Short-term momentum (+15 / +30m)</h2>
+        <span className="ml-auto font-mono text-[10.5px] text-faint">Damped linear heuristic (not ML forecast)</span>
       </div>
       <div className="grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_310px]">
         <div className="h-[180px]">

@@ -3,6 +3,7 @@ import { api } from '../api/client'
 import type { AlertAction, DashboardResponse, SeriesResponse, TimelineResponse } from '../api/types'
 
 export default function useTodayData(reloadKey = 0) {
+  const [selectedDate, setSelectedDate] = useState<string | undefined>(undefined)
   const [timeline, setTimeline] = useState<TimelineResponse | null>(null)
   const [series, setSeries] = useState<SeriesResponse | null>(null)
   const [index, setIndex] = useState<number | null>(null)
@@ -12,21 +13,29 @@ export default function useTodayData(reloadKey = 0) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const reqId = useRef(0)
+  const tlReqId = useRef(0)
+  const activeDateRef = useRef<string | undefined>(undefined)
 
-  const loadTimeline = useCallback(async () => {
+  const loadTimeline = useCallback(async (dateOverride?: string, jumpToDefault = false) => {
+    const id = ++tlReqId.current
     try {
-      const [tl, sr] = await Promise.all([api.timeline(), api.series().catch(() => null)])
+      const targetDate = dateOverride ?? activeDateRef.current
+      const [tl, sr] = await Promise.all([api.timeline(targetDate), api.series(targetDate).catch(() => null)])
+      if (id !== tlReqId.current) return
+      const resolvedDate = tl.selectedDate ?? targetDate
+      activeDateRef.current = resolvedDate
+      setSelectedDate(resolvedDate)
       setTimeline(tl)
       setSeries(sr)
       cache.current.clear()
       setVersion((v) => v + 1)
       setIndex((i) => {
-        if (i !== null && i < tl.slots.length) return i
+        if (!jumpToDefault && i !== null && i < tl.slots.length) return i
         const d = tl.slots.findIndex((s) => s.timestamp === tl.defaultTimestamp)
         return d === -1 ? Math.max(0, tl.slots.length - 1) : d
       })
     } catch {
-      setError('Could not load the replay timeline.')
+      if (id === tlReqId.current) setError('Could not load the replay timeline.')
     }
   }, [])
 
@@ -34,54 +43,61 @@ export default function useTodayData(reloadKey = 0) {
     loadTimeline()
   }, [loadTimeline, reloadKey])
 
-  const fetchSlot = useCallback(async (i: number) => {
-    const hit = cache.current.get(i)
-    if (hit) return hit
-    const d = await api.dashboard(i)
-    cache.current.set(i, d)
-    setVersion((v) => v + 1)
-    return d
-  }, [])
+  const selectDate = useCallback(
+    (nextDate: string) => {
+      if (nextDate === activeDateRef.current) return
+      setLoading(true)
+      loadTimeline(nextDate, true)
+    },
+    [loadTimeline],
+  )
 
-  // Current slot + prefetch the next one for smooth playback.
+  // Always fetch fresh dashboard state so the persistent SQLite incident log stays synced across timestamps.
   useEffect(() => {
     if (index === null) return
     const id = ++reqId.current
     const hit = cache.current.get(index)
     if (hit) setCurrent(hit)
     else setLoading(true)
-    fetchSlot(index)
+    api
+      .dashboard(index, selectedDate)
       .then((d) => {
-        if (id === reqId.current) setCurrent(d)
+        cache.current.set(index, d)
+        if (id === reqId.current) {
+          setCurrent(d)
+          setVersion((v) => v + 1)
+        }
       })
       .catch(() => setError('Could not load dashboard data.'))
       .finally(() => id === reqId.current && setLoading(false))
-    if (timeline && index + 1 < timeline.slots.length) fetchSlot(index + 1).catch(() => {})
-  }, [index, fetchSlot, timeline, reloadKey])
+  }, [index, timeline, selectedDate, reloadKey])
 
   const alertAction = useCallback(
-    async (areaId: string, action: AlertAction) => {
+    async (alertId: string, action: AlertAction, note?: string | null) => {
       if (!current || index === null) return
       const at = current.replay.currentTimestamp
       const optimistic: DashboardResponse = {
         ...current,
         alerts: current.alerts.map((a) =>
-          a.areaId !== areaId
+          a.id !== alertId && a.areaId !== alertId
             ? a
             : action === 'reset'
-              ? { ...a, acknowledged: false, resolved: false }
+              ? { ...a, acknowledged: false, resolved: false, acknowledgedAt: null, resolvedAt: null, resolutionNote: null }
               : action === 'acknowledge'
                 ? { ...a, acknowledged: true }
-                : { ...a, acknowledged: true, resolved: true },
+                : { ...a, acknowledged: true, resolved: true, resolutionNote: note ?? null },
         ),
       }
       setCurrent(optimistic)
+      cache.current.clear()
       cache.current.set(index, optimistic)
       try {
-        const res = (await api.alertAction(areaId, action, at)) as Partial<DashboardResponse> | null
-        let next: DashboardResponse
-        if (res && Array.isArray(res.areas) && res.replay) next = res as DashboardResponse
-        else next = await api.dashboard(index)
+        const res = (await api.alertAction(alertId, action, at, note, selectedDate)) as Partial<DashboardResponse> | null
+        const next =
+          res && Array.isArray(res.areas) && res.replay
+            ? (res as DashboardResponse)
+            : await api.dashboard(index, selectedDate)
+        cache.current.clear()
         cache.current.set(index, next)
         setCurrent(next)
         setVersion((v) => v + 1)
@@ -89,8 +105,37 @@ export default function useTodayData(reloadKey = 0) {
         /* keep optimistic state */
       }
     },
-    [current, index],
+    [current, index, selectedDate],
   )
 
-  return { timeline, series, index, setIndex, current, loading, error, cache: cache.current, version, alertAction, reload: loadTimeline }
+  const clearIncidents = useCallback(async () => {
+    if (!current || index === null) return
+    const at = current.replay.currentTimestamp
+    try {
+      const next = await api.clearIncidents(at, selectedDate)
+      cache.current.clear()
+      cache.current.set(index, next)
+      setCurrent(next)
+      setVersion((v) => v + 1)
+    } catch {
+      /* ignore */
+    }
+  }, [current, index, selectedDate])
+
+  return {
+    selectedDate,
+    selectDate,
+    timeline,
+    series,
+    index,
+    setIndex,
+    current,
+    loading,
+    error,
+    cache: cache.current,
+    version,
+    alertAction,
+    clearIncidents,
+    reload: loadTimeline,
+  }
 }

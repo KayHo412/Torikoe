@@ -3,7 +3,7 @@
 // verified for >= 4 px clearance between all 57 stalls and open walking aisles.
 import type { MapSlot } from '../../api/types'
 
-export const VIEWBOX = { x: 40, y: 218, w: 1870, h: 1082 }
+export const VIEWBOX = { x: 105, y: 268, w: 1790, h: 1028 }
 
 export const toPct = (x: number, y: number) => ({
   left: `${((x - VIEWBOX.x) / VIEWBOX.w) * 100}%`,
@@ -107,7 +107,7 @@ export const SLOTS: Record<Exclude<MapSlot, 'ambient'>, SlotGeometry> = {
   'northwest-entrance': {
     path: 'M185 245 L356 352 L488 434 L574 488 L646 556',
     node: [336, 340],
-    label: [565, 294],
+    label: [148, 535],
     labelAlign: 'left',
     stack: [22, -26, 0, 62],
     forward: ['east', 'south', 'in'],
@@ -117,8 +117,8 @@ export const SLOTS: Record<Exclude<MapSlot, 'ambient'>, SlotGeometry> = {
   },
   'northeast-entrance': {
     path: 'M1194 422 L1162 505 Q1135 552 1065 582',
-    node: [1182, 452],
-    label: [1225, 342],
+    node: [1182, 464],
+    label: [1120, 635],
     labelAlign: 'center',
     stack: [0, -26, 210, 0],
     forward: ['west', 'south', 'in'],
@@ -136,24 +136,24 @@ export const SLOTS: Record<Exclude<MapSlot, 'ambient'>, SlotGeometry> = {
     entrance: 'North cycle lane',
   },
   'southeast-entrance': {
-    path: 'M1756 1134 L1650 1094 Q1520 1086 1355 1076 Q1295 1055 1280 975',
+    path: 'M1850 1170 L1650 1094 Q1520 1086 1355 1076 Q1295 1055 1280 975',
     node: [1706, 1114],
-    label: [1525, 1116],
-    labelAlign: 'center',
+    label: [1655, 1020],
+    labelAlign: 'right',
     stack: [0, 0, -230, 0],
     forward: ['east'],
-    flowFade: { from: [1756, 1134], to: [1280, 975] },
+    flowFade: { from: [1850, 1170], to: [1280, 975] },
     flowToCenter: true,
     entrance: 'Southeast Entrance (Hämeenkatu / Teatteri)',
   },
   'southwest-entrance': {
-    path: 'M158 1044 L295 958 L412 868',
+    path: 'M96 1083 L295 958 L412 868',
     node: [292, 958],
-    label: [52, 1084],
+    label: [342, 1028],
     labelAlign: 'left',
     stack: [0, 26, 0, -62],
     forward: ['east', 'north', 'in'],
-    flowFade: { from: [158, 1044], to: [412, 868] },
+    flowFade: { from: [96, 1083], to: [412, 868] },
     flowToCenter: true,
     entrance: 'Southwest Entrance (Raatihuone)',
   },
@@ -178,10 +178,10 @@ export const SLOTS: Record<Exclude<MapSlot, 'ambient'>, SlotGeometry> = {
 }
 
 export const ENTRANCES = [
-  { id: 'northwest', x: 336, y: 340, label: 'Northwest Entrance', slot: 'northwest-entrance', labelDx: 0, labelDy: -28 },
-  { id: 'northeast', x: 1182, y: 452, label: 'Northeast Entrance', slot: 'northeast-entrance', labelDx: 15, labelDy: -30 },
-  { id: 'southwest', x: 292, y: 958, label: 'Southwest Entrance', slot: 'southwest-entrance', labelDx: -35, labelDy: 44 },
-  { id: 'southeast', x: 1706, y: 1114, label: 'Southeast Entrance', slot: 'southeast-entrance', labelDx: -60, labelDy: -28 },
+  { id: 'northwest', x: 336, y: 340, label: 'Northwest Entrance', slot: 'northwest-entrance', labelDx: 0, labelDy: 38 },
+  { id: 'northeast', x: 1182, y: 464, label: 'Northeast Entrance', slot: 'northeast-entrance', labelDx: 10, labelDy: 42 },
+  { id: 'southwest', x: 292, y: 958, label: 'Southwest Entrance', slot: 'southwest-entrance', labelDx: -15, labelDy: 56 },
+  { id: 'southeast', x: 1706, y: 1114, label: 'Southeast Entrance', slot: 'southeast-entrance', labelDx: -90, labelDy: -28 },
 ] as const
 
 export const ROBOT = {

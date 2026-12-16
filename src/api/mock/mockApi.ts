@@ -22,43 +22,47 @@ const A = {
 
 const PRESETS: SandboxPreset[] = [
   {
-    id: 'normal-afternoon',
-    name: 'Normal Afternoon',
-    description: 'A typical late afternoon. Steady flows, light frost, all sensors reporting.',
-    baseTimestamp: '17:30',
+    id: 'calm-market',
+    name: 'Calm Market',
+    description: 'Balanced 80 people / 15 min across all 4 entrances with mild winter weather (−4°C, 2 m/s).',
+    areaOverrides: {
+      [A.northwest]: { targetCount: 80 },
+      [A.northeast]: { targetCount: 80 },
+      [A.southeast]: { targetCount: 80 },
+      'southwest-entrance': { targetCount: 80 },
+    },
+    weatherOverrides: { temperatureC: -4, windSpeedMs: 2 },
     icon: 'sun',
   },
   {
-    id: 'walkway-surge',
-    name: 'Northwest Surge (+45%)',
-    description: 'A tram arrives and a choir starts on stage, sending a wave toward Northwest Entrance.',
-    baseTimestamp: '15:30',
-    areaOverrides: { [A.northwest]: { deltaPeople: 24 } },
+    id: 'northwest-surge',
+    name: 'Northwest Surge',
+    description: 'Sudden crowd wave at Northwest Entrance (210 / 15 min).',
+    areaOverrides: { [A.northwest]: { targetCount: 210 } },
+    weatherOverrides: { temperatureC: -4, windSpeedMs: 2 },
     icon: 'users',
   },
   {
-    id: 'extreme-winter',
-    name: 'Arctic Wind (−15 °C, 9 m/s)',
-    description: 'A cold front from the lake drops the temperature and raises the wind.',
-    baseTimestamp: '15:30',
+    id: 'arctic-wind',
+    name: 'Arctic Wind (−15°C, 9 m/s)',
+    description: 'Harsh −15°C cold and 9 m/s wind.',
     weatherOverrides: { temperatureC: -15, windSpeedMs: 9 },
     icon: 'snow',
   },
   {
-    id: 'combined-peak',
-    name: 'Combined Peak Rush',
-    description: 'Saturday peak meets harsh cold: surges on two entrances while wind chill drops.',
-    baseTimestamp: '16:15',
-    areaOverrides: { [A.northwest]: { deltaPeople: 60 }, [A.southeast]: { deltaPeople: 45 } },
-    weatherOverrides: { temperatureC: -18, windSpeedMs: 11 },
+    id: 'peak-winter-rush',
+    name: 'Peak Winter Rush',
+    description: 'Heavy surges at Northwest (230) and Southeast (195) with harsh cold.',
+    areaOverrides: { [A.northwest]: { targetCount: 230 }, [A.southeast]: { targetCount: 195 } },
+    weatherOverrides: { temperatureC: -12, windSpeedMs: 7.5 },
     icon: 'zap',
   },
   {
-    id: 'sensor-failure',
+    id: 'sensor-dropout',
     name: 'Sensor Dropout',
-    description: 'The Northwest Entrance counter drops offline just as activity picks up nearby.',
-    baseTimestamp: '15:30',
-    areaOverrides: { [A.northwest]: { forceOffline: true }, [A.northeast]: { deltaPeople: 45 } },
+    description: 'Northwest sensor goes offline while Northeast rises (145).',
+    areaOverrides: { [A.northwest]: { targetCount: 0, forceOffline: true }, [A.northeast]: { targetCount: 145 } },
+    weatherOverrides: { temperatureC: -4, windSpeedMs: 2 },
     icon: 'wifi-off',
   },
 ]
@@ -91,18 +95,26 @@ function timeline(): TimelineResponse {
 }
 
 function simulate(req: SimulateRequest): SimulateResponse {
-  const idx = indexOf(req.baseTimestamp)
+  const idx = indexOf('15:30')
   const preset = PRESETS.find((p) => p.id === req.presetId)
-  const areaOverrides = req.areaOverrides ?? preset?.areaOverrides
-  const weatherOverrides = req.weatherOverrides ?? preset?.weatherOverrides
+  const rawOverrides = req.areaOverrides ?? preset?.areaOverrides ?? {}
+  const converted: Record<string, { deltaPeople?: number; forceOffline?: boolean }> = {}
   const base = evaluate(idx)
-  const sim = evaluate(idx, { areaOverrides, weatherOverrides, simulated: true })
+  for (const area of base.areas) {
+    const ov = rawOverrides[area.id]
+    if (!ov) continue
+    converted[area.id] = {
+      forceOffline: ov.forceOffline,
+      deltaPeople: ov.targetCount !== undefined ? ov.targetCount - area.latestCount : ov.deltaPeople,
+    }
+  }
+  const weatherOverrides = req.weatherOverrides ?? preset?.weatherOverrides
+  const sim = evaluate(idx, { areaOverrides: converted, weatherOverrides, simulated: true })
   const { replay: _r, ...rest } = sim
   const count = (d: DashboardResponse) => d.alerts.filter((a) => a.severity !== 'info').length
   return {
     ...rest,
     presetApplied: preset?.id ?? null,
-    baseTimestamp: TIMESTAMPS[idx],
     baselineComparison: {
       baselineTotal: base.latestTotal,
       simulatedTotal: sim.latestTotal,

@@ -99,7 +99,7 @@
   .tnum {
     font-variant-numeric: tabular-nums;
   }
-  /* Sharp precision fader slider (2px hairline track + rectangular thumb) */
+  /* Sharp precision fader slider (2px hairline track + crisp square handle) */
   .range {
     appearance: none;
     width: 100%;
@@ -114,21 +114,24 @@
   }
   .range::-webkit-slider-thumb {
     appearance: none;
-    width: 10px;
-    height: 16px;
+    width: 12px;
+    height: 12px;
     border-radius: 0;
-    background: #ffffff;
-    border: 1.5px solid var(--range-fill, var(--color-sim));
+    background: var(--range-thumb, var(--range-fill, var(--color-sim)));
+    border: 2px solid #ffffff;
+    outline: 1px solid var(--range-thumb, var(--range-fill, var(--color-sim)));
   }
   .range::-webkit-slider-thumb:hover {
-    background: var(--range-fill, var(--color-sim));
+    background: var(--color-ink);
+    outline-color: var(--color-ink);
   }
   .range::-moz-range-thumb {
-    width: 10px;
-    height: 16px;
+    width: 12px;
+    height: 12px;
     border-radius: 0;
-    background: #ffffff;
-    border: 1.5px solid var(--range-fill, var(--color-sim));
+    background: var(--range-thumb, var(--range-fill, var(--color-sim)));
+    border: 2px solid #ffffff;
+    outline: 1px solid var(--range-thumb, var(--range-fill, var(--color-sim)));
   }
   .scroll-thin {
     scrollbar-width: thin;

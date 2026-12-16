@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Activity, Compass, Database, SlidersHorizontal, X } from 'lucide-react'
+import { Activity, Database, SlidersHorizontal, X } from 'lucide-react'
 import TodayView from './features/today/TodayView'
 import SandboxView from './features/sandbox/SandboxView'
 import DataSourcesView from './features/sources/DataSourcesView'
@@ -28,18 +28,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-surface text-ink">
-      {/* Single unified 48px responsive top navigation bar — frees 216px of horizontal workspace */}
       <header className="sticky top-0 z-30 border-b border-line bg-surface">
-        <div className="mx-auto flex h-12 max-w-[1680px] items-center gap-3 px-3 sm:px-5">
-          <div className="flex shrink-0 items-center gap-2">
-            <span className={`grid h-6 w-6 place-items-center text-white ${sim ? 'bg-sim' : 'bg-forest-600'}`}>
-              <Compass size={14} strokeWidth={2} />
-            </span>
-            <span className="font-display text-[14px] font-bold tracking-tight">TORIKOE</span>
-            <span className="hidden font-mono text-[10px] uppercase tracking-[0.06em] text-faint sm:inline">
-              Keskustori
-            </span>
-          </div>
+        <div className="mx-auto flex h-12 max-w-[1680px] items-center gap-4 px-4 sm:px-5">
+          <span className="shrink-0 font-display text-[15px] font-bold tracking-tight text-ink">TORIKOE</span>
 
           <span className="h-4 w-px bg-line" aria-hidden />
 
@@ -56,7 +47,7 @@ export default function App() {
                   type="button"
                   onClick={() => setView(id)}
                   aria-current={active ? 'page' : undefined}
-                  className={`inline-flex items-center gap-1.5 border-b-2 px-2.5 text-[12.5px] font-medium transition-colors sm:px-3 ${
+                  className={`inline-flex items-center gap-1.5 border-b-2 px-3 text-[12.5px] font-medium transition-colors ${
                     active ? `${activeCls} font-semibold` : 'border-transparent text-muted hover:text-ink'
                   }`}
                 >
@@ -69,12 +60,8 @@ export default function App() {
           </nav>
 
           <div className="ml-auto flex items-center gap-3">
-            {sim ? (
-              <span className="hidden font-mono text-[10.5px] font-medium uppercase tracking-[0.06em] text-sim-ink md:inline">
-                Simulation mode
-              </span>
-            ) : (
-              <div className="hidden md:block">
+            {!sim && (
+              <div className="hidden md:flex md:items-center">
                 <ApiModeBadge />
               </div>
             )}
