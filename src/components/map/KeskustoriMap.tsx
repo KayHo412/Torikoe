@@ -226,16 +226,16 @@ export default function KeskustoriMap({
         <g clipPath="url(#square-clip)">
           <rect x="60" y="240" width="1820" height="960" fill="url(#grid)" />
 
-          {/* Official 4 green entrance gate brackets */}
+          {/* Official 4 green entrance gate brackets — mathematically centered on each entrance dot and 90° perpendicular to its corridor */}
           <g fill="none" stroke="#2d7558" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.45">
-            {/* NW Kauppakatu gate */}
-            <path d="M278 338 L314 274" />
-            {/* NE Vanha kirkko gate */}
-            <path d="M1145 445 L1225 445" />
-            {/* SW Raatihuone gate */}
-            <path d="M264 934 L318 986" />
-            {/* SE Hämeenkatu / Teatteri gate */}
-            <path d="M1678 1152 L1752 1084" />
+            {/* NW Kauppakatu gate (centered at 335.5, 339.5) */}
+            <path d="M354.6 309.0 L316.4 370.0" />
+            {/* NE Vanha kirkko gate (centered at 1178, 463.5) */}
+            <path d="M1144.4 450.6 L1211.6 476.4" />
+            {/* SW Raatihuone gate (centered at 275.1, 970.5) */}
+            <path d="M256.0 940.0 L294.2 1001.0" />
+            {/* SE Hämeenkatu / Teatteri gate (centered at 1706, 1115.3) */}
+            <path d="M1718.8 1081.6 L1693.2 1149.0" />
           </g>
 
         {/* Operational zones & official 2026 landmarks */}

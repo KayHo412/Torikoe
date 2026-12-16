@@ -106,7 +106,7 @@ export interface SlotGeometry {
 export const SLOTS: Record<Exclude<MapSlot, 'ambient'>, SlotGeometry> = {
   'northwest-entrance': {
     path: 'M185 245 L356 352 L488 434 L574 488 L646 556',
-    node: [336, 340],
+    node: [335.5, 339.5],
     label: [148, 535],
     labelAlign: 'left',
     stack: [22, -26, 0, 62],
@@ -117,7 +117,7 @@ export const SLOTS: Record<Exclude<MapSlot, 'ambient'>, SlotGeometry> = {
   },
   'northeast-entrance': {
     path: 'M1194 422 L1162 505 Q1135 552 1065 582',
-    node: [1182, 464],
+    node: [1178, 463.5],
     label: [1120, 635],
     labelAlign: 'center',
     stack: [0, -26, 210, 0],
@@ -137,7 +137,7 @@ export const SLOTS: Record<Exclude<MapSlot, 'ambient'>, SlotGeometry> = {
   },
   'southeast-entrance': {
     path: 'M1850 1170 L1650 1094 Q1520 1086 1355 1076 Q1295 1055 1280 975',
-    node: [1706, 1114],
+    node: [1706, 1115.3],
     label: [1655, 1020],
     labelAlign: 'right',
     stack: [0, 0, -230, 0],
@@ -148,7 +148,7 @@ export const SLOTS: Record<Exclude<MapSlot, 'ambient'>, SlotGeometry> = {
   },
   'southwest-entrance': {
     path: 'M96 1083 L295 958 L412 868',
-    node: [292, 958],
+    node: [275.1, 970.5],
     label: [342, 1028],
     labelAlign: 'left',
     stack: [0, 26, 0, -62],
@@ -178,10 +178,10 @@ export const SLOTS: Record<Exclude<MapSlot, 'ambient'>, SlotGeometry> = {
 }
 
 export const ENTRANCES = [
-  { id: 'northwest', x: 336, y: 340, label: 'Northwest Entrance', slot: 'northwest-entrance', labelDx: 0, labelDy: 38 },
-  { id: 'northeast', x: 1182, y: 464, label: 'Northeast Entrance', slot: 'northeast-entrance', labelDx: 10, labelDy: 42 },
-  { id: 'southwest', x: 292, y: 958, label: 'Southwest Entrance', slot: 'southwest-entrance', labelDx: -15, labelDy: 56 },
-  { id: 'southeast', x: 1706, y: 1114, label: 'Southeast Entrance', slot: 'southeast-entrance', labelDx: -90, labelDy: -28 },
+  { id: 'northwest', x: 335.5, y: 339.5, label: 'Northwest Entrance', slot: 'northwest-entrance', labelDx: 0, labelDy: 38 },
+  { id: 'northeast', x: 1178, y: 463.5, label: 'Northeast Entrance', slot: 'northeast-entrance', labelDx: 10, labelDy: 42 },
+  { id: 'southwest', x: 275.1, y: 970.5, label: 'Southwest Entrance', slot: 'southwest-entrance', labelDx: 0, labelDy: 56 },
+  { id: 'southeast', x: 1706, y: 1115.3, label: 'Southeast Entrance', slot: 'southeast-entrance', labelDx: -90, labelDy: -28 },
 ] as const
 
 export const ROBOT = {
