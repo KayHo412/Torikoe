@@ -1,7 +1,6 @@
 import { Bus, Car, Compass, TramFront, Wind } from 'lucide-react'
 import type { TransitSnapshot, WeatherStationReading } from '../../api/types'
 import { fmt1 } from '../../lib/format'
-import SourceTag from './SourceTag'
 
 export default function MicroClimatePanel({
   transit,
@@ -17,93 +16,77 @@ export default function MicroClimatePanel({
     windValues.length >= 2 ? Number((Math.max(...windValues) - Math.min(...windValues)).toFixed(1)) : null
 
   return (
-    <section className="rounded-xl border border-line bg-surface p-3.5 shadow-card">
-      <div className="flex flex-wrap items-center gap-2">
-        <Compass size={15} className="text-forest-600" />
-        <h2 className="font-display text-[14px] font-semibold">Transit & micro-climate context</h2>
-        <span className="ml-auto">
-          <SourceTag source={simulated ? 'simulated' : 'real'} />
-        </span>
+    <section className="flex flex-col gap-3 px-4 py-3.5 sm:px-5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Compass size={14} strokeWidth={1.75} className="text-muted" />
+          <h2 className="font-display text-[13px] font-semibold tracking-tight text-ink">Transit & weather stations</h2>
+        </div>
+        {transit?.surgeDetected && (
+          <span className="font-mono text-[10.5px] font-semibold text-warn-ink">
+            Transit wave · ~{transit.estimatedWaveEtaMin ?? 10} min
+          </span>
+        )}
       </div>
 
-      <div className="mt-2.5 grid grid-cols-1 gap-2.5 md:grid-cols-2">
-        {/* Keskustori D Transit (Buses, Trams, Cars) */}
-        <div className="rounded-lg border border-line bg-white p-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-faint">Keskustori D roadway · /15 min</span>
-            {transit?.surgeDetected ? (
-              <span className="rounded bg-warn-soft px-1.5 py-0.5 text-[10px] font-semibold text-warn-ink">
-                Wave ~{transit.estimatedWaveEtaMin ?? 10} min
-              </span>
-            ) : (
-              <span className="text-[10.5px] text-muted">Steady</span>
-            )}
-          </div>
-          <div className="mt-2 grid grid-cols-3 gap-2">
-            <div className="rounded-md bg-canvas/80 px-2 py-1.5">
-              <div className="flex items-center gap-1 text-[10.5px] text-muted">
-                <Bus size={11} className="text-forest-600" /> Buses
-              </div>
-              <div className="mt-0.5 font-display text-[15px] font-semibold tnum text-ink">
-                {transit?.busesPer15Min ?? '—'}
-              </div>
+      {/* Borderless 2-column open layout */}
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-[180px_minmax(0,1fr)]">
+        {/* Keskustori D Transit */}
+        <div>
+          <div className="text-[11px] text-muted">Keskustori D · /15 min</div>
+          <dl className="mt-2 space-y-1.5 text-[12px]">
+            <div className="flex items-center justify-between border-b border-line pb-1">
+              <dt className="flex items-center gap-1.5 text-ink-2">
+                <Bus size={12} className="text-muted" /> Buses
+              </dt>
+              <dd className="font-mono font-semibold tnum text-ink">{transit?.busesPer15Min ?? '—'}</dd>
             </div>
-            <div className="rounded-md bg-canvas/80 px-2 py-1.5">
-              <div className="flex items-center gap-1 text-[10.5px] text-muted">
-                <TramFront size={11} className="text-forest-600" /> Trams
-              </div>
-              <div className="mt-0.5 font-display text-[15px] font-semibold tnum text-ink">
-                {transit?.tramsPer15Min ?? '—'}
-              </div>
+            <div className="flex items-center justify-between border-b border-line pb-1">
+              <dt className="flex items-center gap-1.5 text-ink-2">
+                <TramFront size={12} className="text-muted" /> Ratikka
+              </dt>
+              <dd className="font-mono font-semibold tnum text-ink">{transit?.tramsPer15Min ?? '—'}</dd>
             </div>
-            <div className="rounded-md bg-canvas/80 px-2 py-1.5">
-              <div className="flex items-center gap-1 text-[10.5px] text-muted">
-                <Car size={11} className="text-muted" /> Cars
-              </div>
-              <div className="mt-0.5 font-display text-[15px] font-semibold tnum text-ink">
-                {transit?.carsPer15Min ?? '—'}
-              </div>
+            <div className="flex items-center justify-between">
+              <dt className="flex items-center gap-1.5 text-ink-2">
+                <Car size={12} className="text-muted" /> Cars
+              </dt>
+              <dd className="font-mono font-semibold tnum text-ink">{transit?.carsPer15Min ?? '—'}</dd>
             </div>
-          </div>
+          </dl>
           {transit?.busesPer15Min === null && transit.source === 'reality-twin-csv' && (
-            <p className="mt-1.5 text-[10.5px] text-faint">Bus CSV starts at 18:15 EET (trams & cars active all afternoon).</p>
+            <p className="mt-1.5 text-[10.5px] text-faint">Bus CSV starts 18:15 EET.</p>
           )}
         </div>
 
         {/* Sensorihubi Micro-Climate */}
-        <div className="rounded-lg border border-line bg-white p-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-faint">Sensorihubi stations</span>
-            {windSpread !== null && windSpread >= 2.5 ? (
-              <span className="rounded bg-warn-soft px-1.5 py-0.5 text-[10px] font-semibold text-warn-ink">
-                {windSpread} m/s spread
-              </span>
-            ) : (
-              <span className="text-[10.5px] text-muted">
-                {weatherStations.length} hub{weatherStations.length === 1 ? '' : 's'}
-              </span>
+        <div className="min-w-0">
+          <div className="flex items-center justify-between gap-2 text-[11px] text-muted">
+            <span>Sensorihubi stations</span>
+            {windSpread !== null && windSpread >= 2.5 && (
+              <span className="font-mono text-[10.5px] font-semibold text-warn-ink">{windSpread} m/s spread</span>
             )}
           </div>
-          <div className="mt-2 space-y-1.5">
+          <div className="mt-2 divide-y divide-line">
             {weatherStations.map((st) => (
-              <div key={st.stationId} className="flex items-center justify-between gap-2 rounded-md bg-canvas/80 px-2.5 py-1.5 text-[11.5px]">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold leading-tight text-ink">{st.stationName}</div>
-                  <div className="truncate text-[10.5px] leading-tight text-muted">{st.zone}</div>
+              <div key={st.stationId} className="flex items-center justify-between gap-3 py-1.5 first:pt-0 last:pb-0 text-[12px]">
+                <div className="min-w-0">
+                  <span className="font-medium text-ink">{st.stationName}</span>
+                  <span className="ml-1.5 text-[11px] text-muted">{st.zone}</span>
                 </div>
-                <div className="flex shrink-0 items-center gap-2 whitespace-nowrap font-mono text-[11px] tnum text-ink-2">
+                <div className="flex shrink-0 items-center gap-2.5 whitespace-nowrap font-mono text-[11.5px] tnum text-ink-2">
                   <span>{fmt1(st.temperatureC)} °C</span>
-                  <span className="flex items-center gap-0.5">
-                    <Wind size={10} className="text-forest-600" />
+                  <span className="flex items-center gap-1">
+                    <Wind size={11} className="text-muted" />
                     {fmt1(st.windSpeedMs)} m/s
                   </span>
                 </div>
               </div>
             ))}
-            {weatherStations.length <= 1 && !simulated && (
-              <p className="text-[10.5px] text-faint">Drop extra Sensorihubi CSVs to compare sheltered vs. open-square wind live.</p>
-            )}
           </div>
+          {weatherStations.length <= 1 && !simulated && (
+            <p className="mt-1.5 text-[10.5px] text-faint">Add more Sensorihubi CSVs for live cross-square wind spread.</p>
+          )}
         </div>
       </div>
     </section>

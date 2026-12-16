@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { Bot, Eye, EyeOff, Info, ShieldCheck } from 'lucide-react'
+import { Bell, Bot, ChevronDown, Eye, EyeOff, Info, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { api } from '../../api/client'
 import type {
   AreaOverride,
@@ -13,8 +13,6 @@ import type {
   WeatherOverride,
 } from '../../api/types'
 import { SEVERITY_RANK, isCorridor } from '../../lib/format'
-import SourceTag from '../../components/ui/SourceTag'
-import PageHeader, { ProvenancePill } from '../../components/ui/PageHeader'
 import AccessibilityComfortCard from '../../components/ui/AccessibilityComfortCard'
 import MicroClimatePanel from '../../components/ui/MicroClimatePanel'
 import KeskustoriMap, { MapLegend } from '../../components/map/KeskustoriMap'
@@ -38,6 +36,7 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
   const [microClimateOverrides, setMicroClimateOverrides] = useState<MicroClimateOverride>({})
   const [focused, setFocused] = useState<string | null>(null)
   const [showRobot, setShowRobot] = useState(true)
+  const [controlsOpenMobile, setControlsOpenMobile] = useState(false)
   const [baseline, setBaseline] = useState<DashboardResponse | null>(null)
   const [sim, setSim] = useState<SimulateResponse | null>(null)
   const [pending, setPending] = useState(false)
@@ -76,7 +75,6 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
     })
   }, [base])
 
-  // Every change → POST /api/simulate (debounced 150 ms, stale responses dropped).
   useEffect(() => {
     if (!base) return
     setPending(true)
@@ -103,14 +101,11 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
     [sim, baseline],
   )
 
-  const header = <PageHeader crumb="What-If Sandbox" pill={<ProvenancePill tone="sim">What-If Sandbox · Simulated scenario</ProvenancePill>} />
-
   if (!timeline || !base || !baseline || !sim || !plan) {
     return (
-      <div className="space-y-3">
-        {header}
-        {[48, 560].map((h, i) => (
-          <div key={i} className="animate-shimmer rounded-xl border border-line bg-surface" style={{ height: h }} />
+      <div className="divide-y divide-line bg-surface">
+        {[48, 520].map((h, i) => (
+          <div key={i} className="animate-shimmer bg-canvas/40" style={{ height: h }} />
         ))}
       </div>
     )
@@ -123,87 +118,96 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
   const alerts = sim.alerts.filter((a) => !a.resolved).sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity])
 
   return (
-    <div className="space-y-3">
-      {header}
+    <div className="bg-surface">
       <ScenarioPicker presets={presets} selected={presetId} modified={modified} onSelect={(p) => applyPreset(p)} />
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[264px_minmax(0,1fr)] 2xl:grid-cols-[264px_minmax(0,1fr)_330px]">
-        <section className="self-start rounded-xl border border-line bg-surface p-3 shadow-card lg:row-span-2 2xl:row-span-1">
-          <div className="mb-2.5 flex items-center justify-between">
-            <h2 className="font-display text-[14px] font-semibold">Scenario controls</h2>
-            <SourceTag source="simulated" />
+      {/* 3-column operational console starting at xl (1280px): Controls | Map | Live Response */}
+      <div className="grid grid-cols-1 divide-y divide-line border-b border-line xl:grid-cols-[248px_minmax(0,1fr)_316px] xl:divide-x xl:divide-y-0">
+        {/* Column 1: Controls (collapsible on mobile/tablet, always open on xl+) */}
+        <section className="bg-surface">
+          <button
+            type="button"
+            onClick={() => setControlsOpenMobile((v) => !v)}
+            className="flex w-full items-center justify-between border-b border-line px-4 py-2.5 text-left xl:pointer-events-none"
+            aria-expanded={controlsOpenMobile}
+          >
+            <span className="flex items-center gap-2">
+              <SlidersHorizontal size={13} strokeWidth={1.75} className="text-sim" />
+              <span className="font-display text-[13px] font-semibold">Scenario controls</span>
+            </span>
+            <ChevronDown size={14} className={`text-muted transition-transform xl:hidden ${controlsOpenMobile ? 'rotate-180' : ''}`} />
+          </button>
+          <div className={controlsOpenMobile ? 'block' : 'hidden xl:block'}>
+            <ScenarioControls
+              corridors={corridors}
+              areaOverrides={areaOverrides}
+              onAreaOverride={(id, o) => {
+                mark()
+                setAreaOverrides((cur) => ({ ...cur, [id]: o }))
+              }}
+              weatherOverrides={weatherOverrides}
+              onWeather={(w) => {
+                mark()
+                setWeatherOverrides(w)
+              }}
+              transitOverrides={transitOverrides}
+              onTransit={(tr) => {
+                mark()
+                setTransitOverrides(tr)
+              }}
+              baselineTransit={baseline.transit ?? null}
+              microClimateOverrides={microClimateOverrides}
+              onMicroClimate={(mc) => {
+                mark()
+                setMicroClimateOverrides(mc)
+              }}
+              baselineWeather={baseline.weather}
+              onReset={() => {
+                setAreaOverrides({})
+                setWeatherOverrides({})
+                setTransitOverrides({})
+                setMicroClimateOverrides({})
+                setPresetId(null)
+                setModified(false)
+              }}
+              baseTimestamp={base}
+              timestamps={timeline.slots.map((s) => s.timestamp)}
+              onBaseTimestamp={(ts) => {
+                mark()
+                setBase(ts)
+              }}
+              focused={focused}
+              onFocus={setFocused}
+            />
           </div>
-          <ScenarioControls
-            corridors={corridors}
-            areaOverrides={areaOverrides}
-            onAreaOverride={(id, o) => {
-              mark()
-              setAreaOverrides((cur) => ({ ...cur, [id]: o }))
-            }}
-            weatherOverrides={weatherOverrides}
-            onWeather={(w) => {
-              mark()
-              setWeatherOverrides(w)
-            }}
-            transitOverrides={transitOverrides}
-            onTransit={(tr) => {
-              mark()
-              setTransitOverrides(tr)
-            }}
-            baselineTransit={baseline.transit ?? null}
-            microClimateOverrides={microClimateOverrides}
-            onMicroClimate={(mc) => {
-              mark()
-              setMicroClimateOverrides(mc)
-            }}
-            baselineWeather={baseline.weather}
-            simWindChill={sim.weather?.windChillC ?? null}
-            onReset={() => {
-              setAreaOverrides({})
-              setWeatherOverrides({})
-              setTransitOverrides({})
-              setMicroClimateOverrides({})
-              setPresetId(null)
-              setModified(false)
-            }}
-            baseTimestamp={base}
-            timestamps={timeline.slots.map((s) => s.timestamp)}
-            onBaseTimestamp={(ts) => {
-              mark()
-              setBase(ts)
-            }}
-            focused={focused}
-            onFocus={setFocused}
-          />
         </section>
 
-        <div className="min-w-0 space-y-3">
+        {/* Column 2: Comparison Delta Strip + Spacious Map */}
+        <div className="min-w-0 bg-surface">
           <div className={`transition-opacity ${pending ? 'opacity-75' : ''}`}>
             <ComparisonStrip c={sim.baselineComparison} />
           </div>
-          <section className="rounded-xl border border-sim/20 bg-surface p-2.5 shadow-card">
-            <div className="flex flex-wrap items-center gap-2 px-1.5 pb-2">
-              <h2 className="font-display text-[14px] font-semibold">Simulated Keskustori</h2>
-              <SourceTag source="simulated" />
+          <section className="flex flex-col">
+            <div className="flex flex-wrap items-center gap-2 px-4 py-2">
+              <h1 className="font-display text-[13px] font-semibold">Keskustori · scenario map</h1>
               <button
                 type="button"
                 onClick={() => setShowRobot((v) => !v)}
                 aria-pressed={showRobot}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-                  showRobot ? 'border-sim/40 bg-sim-soft text-sim-ink' : 'border-line bg-white text-muted hover:text-ink'
+                className={`inline-flex h-6 items-center gap-1.5 border px-2 font-mono text-[10.5px] font-medium transition-colors active:translate-y-px ${
+                  showRobot ? 'border-sim/40 bg-sim-soft text-sim-ink' : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink'
                 }`}
               >
-                <Bot size={12} />
-                {showRobot ? <Eye size={11} /> : <EyeOff size={11} />}
-                {showRobot ? 'Robot preview: On' : 'Robot preview: Off'}
+                <Bot size={11} />
+                {showRobot ? <Eye size={10} /> : <EyeOff size={10} />}
+                {showRobot ? 'Robot: On' : 'Robot: Off'}
               </button>
-              <span className="ml-auto text-[11px] text-faint">Base: real CSV at {base} EET (NE/SW simulated)</span>
+              <span className="ml-auto hidden font-mono text-[10.5px] text-faint sm:inline">Base {base} EET</span>
             </div>
-            <div className="overflow-hidden rounded-lg border border-sim/20 bg-[#f7f8fc]">
+            <div className="bg-[#f7f8fc]">
               <KeskustoriMap
                 areas={sim.areas}
                 alerts={sim.alerts}
-                weather={sim.weather}
                 transit={sim.transit}
                 mode="simulated"
                 baselineAreas={baseline.areas}
@@ -213,53 +217,58 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
                 maxRef={Object.fromEntries(baseline.areas.map((a) => [a.id, Math.max(40, ...a.readings) * 1.3]))}
               />
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 px-1.5 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2">
               <MapLegend sim showRobot={showRobot} />
               <span className="flex items-center gap-1 text-[10.5px] text-faint">
-                <Info size={11} /> Illustrative schematic. Not a navigational or safety map.
+                <Info size={11} /> Illustrative schematic.
               </span>
             </div>
           </section>
         </div>
 
-        <section className="flex min-h-0 flex-col self-start rounded-xl border border-line bg-surface shadow-card lg:col-start-2 2xl:col-start-3 2xl:row-start-1 2xl:max-h-[calc(100vh-11rem)]">
-          <div className="flex items-center gap-2 border-b border-line px-3.5 py-2.5">
-            <h2 className="font-display text-[14px] font-semibold">Live system response</h2>
-            <span className="ml-auto">
-              <SourceTag source="simulated" />
+        {/* Column 3: Live Response — always visible right next to the map at 1280px+ */}
+        <section className="flex min-h-0 flex-col bg-surface xl:max-h-[680px]">
+          <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
+            <div className="flex items-center gap-2">
+              <Bell size={13} strokeWidth={1.75} className="text-sim" />
+              <h2 className="font-display text-[13px] font-semibold">Live response</h2>
+            </div>
+            <span className="font-mono text-[11px] font-semibold tnum text-muted">
+              {alerts.length} alert{alerts.length === 1 ? '' : 's'}
             </span>
           </div>
-          <div className="scroll-thin flex-1 space-y-3 overflow-y-auto p-3">
-            <div className="space-y-2">
+          <div className="scroll-thin flex-1 overflow-y-auto">
+            <div>
               <AnimatePresence initial={false} mode="popLayout">
                 {alerts.map((a) => (
                   <AlertCard key={a.id} alert={a} isNew={!baseAlertKeys.has(alertKey(a))} focused={focused === a.areaId} onHover={(id) => id && setFocused(id)} />
                 ))}
               </AnimatePresence>
               {alerts.length === 0 && (
-                <div className="flex items-center gap-2.5 rounded-lg border border-dashed border-forest-200 bg-forest-50/60 px-3 py-2.5 text-[12px] text-ink-2">
-                  <ShieldCheck size={17} className="shrink-0 text-forest-600" />
-                  <span>
-                    <span className="font-semibold text-forest-800">No alerts triggered.</span> Try raising a corridor slider.
-                  </span>
+                <div className="flex items-center gap-2.5 border-b border-line bg-forest-50/40 px-4 py-3 text-[12px] text-ink-2">
+                  <ShieldCheck size={15} className="shrink-0 text-forest-600" />
+                  <span>No alerts triggered. Adjust a slider to test thresholds.</span>
                 </div>
               )}
             </div>
             <div>
-              <h3 className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-faint">Advisories & steward instructions</h3>
-              <div className="space-y-1.5">
+              <div className="border-b border-line bg-canvas/60 px-4 py-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-faint">
+                Advisories ({sim.advisories.length})
+              </div>
+              <div>
                 {sim.advisories.map((a) => (
                   <AdvisoryItem key={a.id} a={a} isNew={!baseAdvKeys.has(`${a.category}|${a.areaId ?? ''}`)} />
                 ))}
-                {sim.advisories.length === 0 && <p className="text-[12px] text-muted">No weather or sensor advisories.</p>}
+                {sim.advisories.length === 0 && <p className="px-4 py-3 text-[12px] text-muted">No weather, transit, or sensor advisories.</p>}
               </div>
             </div>
           </div>
         </section>
       </div>
 
+      {/* Entry Advisor + Transit & Stations */}
       {(sim.accessibility || sim.transit || (sim.weatherStations?.length ?? 0) > 0) && (
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+        <div className="grid grid-cols-1 divide-y divide-line border-b border-line lg:grid-cols-2 lg:divide-x lg:divide-y-0">
           {sim.accessibility && <AccessibilityComfortCard summary={sim.accessibility} simulated />}
           {(sim.transit || (sim.weatherStations?.length ?? 0) > 0) && (
             <MicroClimatePanel transit={sim.transit} weatherStations={sim.weatherStations} simulated />
@@ -267,7 +276,8 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
         </div>
       )}
 
-      <div className={`grid grid-cols-1 gap-3 ${showRobot ? 'xl:grid-cols-[minmax(0,1fr)_420px]' : ''}`}>
+      {/* Projection + Optional Robot Preview */}
+      <div className={`grid grid-cols-1 divide-y divide-line ${showRobot ? 'lg:grid-cols-[minmax(0,1fr)_420px] lg:divide-x lg:divide-y-0' : ''}`}>
         <ProjectionChart areas={sim.areas} timestamps={sim.timestamps} />
         {showRobot && <RobotPreview plan={plan} baseTimestamp={base} />}
       </div>

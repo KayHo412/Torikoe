@@ -1,19 +1,20 @@
+import { Wifi, WifiOff } from 'lucide-react'
 import useApiMode from '../../hooks/useApiMode'
 
 export default function ApiModeBadge({ compact = false }: { compact?: boolean }) {
   const mode = useApiMode()
   const cfg =
     mode === 'live'
-      ? { dot: 'bg-forest-500', text: 'text-forest-700', bg: 'bg-forest-50 border-forest-100', label: 'Live API · Reality Twin CSV' }
+      ? { text: 'text-forest-700', label: 'Live CSV', Icon: Wifi }
       : mode === 'mock'
-        ? { dot: 'bg-warn', text: 'text-warn-ink', bg: 'bg-warn-soft border-[#ecd6a8]', label: 'Demo dataset · backend offline' }
-        : { dot: 'bg-faint', text: 'text-muted', bg: 'bg-canvas border-line', label: 'Connecting…' }
+        ? { text: 'text-warn-ink', label: 'Offline demo', Icon: WifiOff }
+        : { text: 'text-muted', label: 'Connecting…', Icon: Wifi }
   return (
     <span
-      className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11.5px] font-medium ${cfg.bg} ${cfg.text}`}
-      title={mode === 'mock' ? 'The /api backend is unreachable; a bundled sample of the Reality Twin export is used instead.' : undefined}
+      className={`inline-flex items-center gap-1.5 font-mono text-[11px] font-medium ${cfg.text}`}
+      title={mode === 'mock' ? 'Backend unreachable; showing bundled demo sample.' : 'Connected to local Reality Twin CSV backend'}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${cfg.dot}`} />
+      <cfg.Icon size={12} strokeWidth={1.9} aria-hidden />
       {!compact && cfg.label}
     </span>
   )

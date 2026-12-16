@@ -69,7 +69,8 @@ export default function KeskustoriMap({
   const hovered = corridors.find((a) => a.id === hover)
 
   return (
-    <div className="relative w-full select-none" style={{ aspectRatio: `${VIEWBOX.w} / ${VIEWBOX.h}` }}>
+    <div>
+      <div className="relative w-full select-none" style={{ aspectRatio: `${VIEWBOX.w} / ${VIEWBOX.h}` }}>
       <svg
         viewBox={`${VIEWBOX.x} ${VIEWBOX.y} ${VIEWBOX.w} ${VIEWBOX.h}`}
         className="absolute inset-0 h-full w-full"
@@ -110,91 +111,189 @@ export default function KeskustoriMap({
 
         {/* Surrounding streets, walkways & tram */}
         <g fill="none" strokeLinecap="butt">
-          {/* Teatteri (E) */}
-          <path d="M1878 400 L1878 1290" stroke="#e7e3da" strokeWidth="46" />
-          {/* Hämeenkatu: sidewalk + cycle lane + carriageway with tram */}
-          <rect x="40" y="1155" width="1870" height="50" fill="#f1eee7" />
-          <rect x="40" y="1205" width="1870" height="62" fill="#e7e3da" />
-          <path d="M40 1224 L1910 1224 M40 1248 L1910 1248" stroke="#b9b2a3" strokeWidth="2.5" />
-          <path d="M40 1224 L1910 1224 M40 1248 L1910 1248" stroke="#b9b2a3" strokeWidth="7" strokeDasharray="2 14" />
+          {/* Teatteri edge (E) */}
+          <path d="M1872 390 L1872 1295" stroke="#e7e3da" strokeWidth="46" />
+          {/* Hämeenkatu: sidewalk + carriageway with tram */}
+          <rect x="40" y="1156" width="1870" height="48" fill="#f1eee7" />
+          <rect x="40" y="1204" width="1870" height="62" fill="#e7e3da" />
+          <path d="M40 1223 L1910 1223 M40 1247 L1910 1247" stroke="#b9b2a3" strokeWidth="2.5" />
+          <path d="M40 1223 L1910 1223 M40 1247 L1910 1247" stroke="#b9b2a3" strokeWidth="7" strokeDasharray="2 14" />
         </g>
         <g>
+          {/* 4 Nysse stop bays along Hämeenkatu (matching official 2026 map) */}
+          {[320, 795, 1185, 1345].map((x) => (
+            <rect key={x} x={x} y="1166" width="76" height="22" rx="4" fill="#fff" stroke="#d5cfc2" strokeWidth="1.5" />
+          ))}
           <rect x="760" y="1256" width="150" height="10" rx="2" fill="#fff" stroke="#c9c4b8" strokeWidth="1.5" />
-          <text x="835" y="1284" textAnchor="middle" fontSize="14" fontWeight="600" fill="#6b716d">
+          <text x="835" y="1285" textAnchor="middle" fontSize="14" fontWeight="600" fill="#6b716d">
             Keskustori tram & bus stop
           </text>
-          <text x="1420" y="1284" textAnchor="middle" fontSize="13" fontWeight="600" fill="#9a9f9b" letterSpacing="2">
+          <text x="1420" y="1285" textAnchor="middle" fontSize="13" fontWeight="600" fill="#9a9f9b" letterSpacing="2">
             TRAM LINE · RATIKKA
+          </text>
+          <text x="1748" y="1285" textAnchor="middle" fontSize="13" fontWeight="600" fill="#6b716d">
+            P-HÄMPPI
           </text>
         </g>
 
         {/* Square */}
         <path d={SQUARE_PATH} fill={sim ? '#fafbfe' : '#fcfbf8'} stroke={sim ? '#cdd2e4' : '#ddd7ca'} strokeWidth="3" filter="url(#soft)" />
         <g clipPath="url(#square-clip)">
-          <rect x="60" y="250" width="1820" height="960" fill="url(#grid)" />
+          <rect x="60" y="240" width="1820" height="960" fill="url(#grid)" />
         </g>
 
-        {/* Operational zones */}
+        {/* Official 4 green entrance gate brackets */}
+        <g fill="none" stroke="#2d7558" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.45">
+          {/* NW Kauppakatu gate */}
+          <path d="M278 338 L314 274" />
+          {/* NE Vanha kirkko gate */}
+          <path d="M1145 445 L1225 445" />
+          {/* SW Raatihuone gate */}
+          <path d="M264 934 L318 986" />
+          {/* SE Hämeenkatu / Teatteri gate */}
+          <path d="M1678 1152 L1752 1084" />
+        </g>
+
+        {/* Operational zones & official 2026 landmarks */}
         <g>
-          <rect x="1330" y="478" width="470" height="78" rx="6" fill="#f3f1ec" stroke="#c9c4b8" strokeWidth="2.5" strokeDasharray="10 8" />
-          <text x="1565" y="532" textAnchor="middle" className="fill-muted" fontSize="17" fontWeight="600" letterSpacing="2">
+          {/* Service Area · HUOLTOALUE + WC + STAFF */}
+          <rect x="1365" y="452" width="420" height="88" rx="6" fill="#f3f1ec" stroke="#c9c4b8" strokeWidth="2" strokeDasharray="10 8" />
+          <rect x="1552" y="458" width="84" height="30" rx="4" fill="#ebe5d7" stroke="#d9d0be" strokeWidth="1.5" />
+          <text x="1594" y="478" textAnchor="middle" fontSize="13" fontWeight="600" fill="#7c6a4c">WC</text>
+          <rect x="1674" y="458" width="98" height="30" rx="4" fill="#ebe5d7" stroke="#d9d0be" strokeWidth="1.5" />
+          <text x="1723" y="478" textAnchor="middle" fontSize="13" fontWeight="600" fill="#7c6a4c">STAFF</text>
+          <text x="1645" y="524" textAnchor="middle" className="fill-muted" fontSize="13.5" fontWeight="600" letterSpacing="2">
             SERVICE AREA · HUOLTOALUE
           </text>
-          {/* Glögi restaurant + terrace */}
-          <rect x="1330" y="562" width="355" height="258" rx="10" fill="#f2ebdd" stroke="#e1d6c1" strokeWidth="2" />
-          <rect x="1440" y="772" width="106" height="34" rx="4" fill="#e9dcc3" />
-          <text x="1507" y="672" textAnchor="middle" fontSize="19" fontWeight="600" fill="#7c6a4c">
+
+          {/* Glögi restaurant · 58 (stepped L-shape + terrace + 2 hexagonal huts) */}
+          <path
+            d="M1365 552 L1716 552 L1716 720 L1554 720 L1554 790 L1436 790 L1436 726 L1365 726 Z"
+            fill="#f2ebdd"
+            stroke="#dfd3bc"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          <rect x="1442" y="732" width="106" height="50" rx="4" fill="#e9dcc3" stroke="#d9c9aa" strokeWidth="1.5" />
+          <text x="1495" y="762" textAnchor="middle" fontSize="12.5" fontWeight="600" fill="#7c6a4c" letterSpacing="1">
+            TERRACE
+          </text>
+          {/* Two hexagonal outdoor huts */}
+          {[1590, 1656].map((cx) => (
+            <polygon
+              key={cx}
+              points={`${cx},${738} ${cx + 22},${751} ${cx + 22},${777} ${cx},${790} ${cx - 22},${777} ${cx - 22},${751}`}
+              fill="#fff"
+              stroke="#c9bda6"
+              strokeWidth="2"
+            />
+          ))}
+          <text x="1540" y="638" textAnchor="middle" fontSize="19" fontWeight="600" fill="#7c6a4c">
             Glögi restaurant
           </text>
-          <text x="1507" y="696" textAnchor="middle" fontSize="15" fill="#9a8a6d">
-            58
+          <text x="1540" y="662" textAnchor="middle" fontSize="14.5" fill="#9a8a6d">
+            58 · Glögiravintola
           </text>
-          {/* Donut café */}
-          <path d="M722 448 L960 540 L936 642 L696 592 Z" fill="#f2ebdd" stroke="#e1d6c1" strokeWidth="2" />
-          <text x="828" y="552" textAnchor="middle" fontSize="17" fontWeight="600" fill="#7c6a4c" transform="rotate(12 828 552)">
-            Donut Café · 57
-          </text>
-          {/* Staff / info */}
-          <rect x="515" y="290" width="92" height="40" rx="4" fill="#eee7d8" transform="rotate(28 561 310)" />
-          <rect x="605" y="358" width="130" height="38" rx="4" fill="#e5efe9" transform="rotate(28 670 377)" />
-          <text x="668" y="384" textAnchor="middle" fontSize="15" fontWeight="600" fill="#1f5a43" transform="rotate(28 668 384)">
-            INFO
-          </text>
-          {/* Fountain / ice */}
-          <circle cx="423" cy="727" r="78" fill="#e1edf2" stroke="#c4dbe5" strokeWidth="6" />
+
+          {/* Donut café · 57 (clean rotated rectangle aligned after Stall 4) */}
+          <g transform="rotate(15 808 524)">
+            <rect x="692" y="472" width="232" height="104" rx="8" fill="#f2ebdd" stroke="#dfd3bc" strokeWidth="2" />
+            <text x="808" y="520" textAnchor="middle" fontSize="17" fontWeight="600" fill="#7c6a4c">
+              Donut Café · 57
+            </text>
+            <text x="808" y="541" textAnchor="middle" fontSize="12.5" fill="#9a8a6d">
+              Munkkikahvila
+            </text>
+          </g>
+
+          {/* NW Staff & Info (+) huts parallel to Stalls 2–4 */}
+          <g transform="rotate(32 532 308)">
+            <rect x="488" y="290" width="88" height="36" rx="4" fill="#ebe5d7" stroke="#d9d0be" strokeWidth="1.5" />
+            <text x="532" y="313" textAnchor="middle" fontSize="13" fontWeight="600" fill="#7c6a4c">STAFF</text>
+          </g>
+          <g transform="rotate(32 624 366)">
+            <rect x="572" y="348" width="104" height="36" rx="4" fill="#e5efe9" stroke="#bfd6c8" strokeWidth="1.5" />
+            <text x="624" y="371" textAnchor="middle" fontSize="13.5" fontWeight="700" fill="#1f5a43">INFO +</text>
+          </g>
+
+          {/* Fountain (west courtyard concentric ice-blue ring) */}
+          <circle cx="418" cy="724" r="74" fill="#dcebf1" stroke="#b9d6e2" strokeWidth="5" />
+          <circle cx="418" cy="724" r="56" fill="#e7f2f6" stroke="#c7dfea" strokeWidth="2" />
+
           {/* Christmas tree */}
           <path
-            d="M258 840 L268 862 L292 864 L274 880 L280 904 L258 891 L236 904 L242 880 L224 864 L248 862 Z"
+            d="M252 838 L262 860 L286 862 L268 878 L274 902 L252 889 L230 902 L236 878 L218 862 L242 860 Z"
             fill="#2d7558"
-            opacity="0.85"
+            opacity="0.88"
           />
-          {/* Sauna */}
-          <rect x="870" y="1012" width="100" height="34" rx="3" fill="#3a423f" opacity="0.8" />
-          <rect x="870" y="1066" width="100" height="34" rx="3" fill="#3a423f" opacity="0.8" />
-          <rect x="976" y="1066" width="64" height="34" rx="3" fill="#3a423f" opacity="0.8" />
-          <text x="920" y="995" textAnchor="middle" fontSize="15" fontWeight="600" fill="#6b716d">
+
+          {/* Aito Sauna · 59 (3 crisp dark structures) */}
+          <rect x="888" y="1014" width="96" height="32" rx="3" fill="#3a423f" opacity="0.82" />
+          <rect x="888" y="1062" width="96" height="32" rx="3" fill="#3a423f" opacity="0.82" />
+          <rect x="992" y="1062" width="66" height="32" rx="3" fill="#3a423f" opacity="0.82" />
+          <text x="955" y="998" textAnchor="middle" fontSize="14.5" fontWeight="600" fill="#6b716d">
             Aito Sauna · 59
           </text>
-          {/* Stage */}
-          <rect x="1475" y="995" width="84" height="60" rx="4" fill="#efe4cf" transform="rotate(-28 1517 1025)" />
-          <text x="1516" y="1031" textAnchor="middle" fontSize="15" fontWeight="600" fill="#7c6a4c">
-            Stage
-          </text>
-          <circle cx="1390" cy="1025" r="30" fill="#ead7d3" />
-          <circle cx="1645" cy="965" r="48" fill="#e1edf2" />
-          <circle cx="1750" cy="898" r="50" fill="#f1e5cf" stroke="#e3d3b4" strokeWidth="3" />
-          <text x="1750" y="904" textAnchor="middle" fontSize="15" fill="#9a8a6d">
-            61
-          </text>
-          <rect x="1210" y="512" width="44" height="28" rx="3" fill="#eee7d8" transform="rotate(-30 1232 526)" />
+
+          {/* Southeast entertainment plaza: Red pavilion, Stage, Blue circle, Carousel · 61 */}
+          <circle cx="1396" cy="1008" r="32" fill="#e8d0cc" stroke="#dbb8b2" strokeWidth="1.5" />
+          <g transform="rotate(-22 1514 1006)">
+            <rect x="1472" y="976" width="84" height="60" rx="5" fill="#efe4cf" stroke="#dccba9" strokeWidth="1.8" />
+            <text x="1514" y="1011" textAnchor="middle" fontSize="15" fontWeight="600" fill="#7c6a4c">
+              Stage
+            </text>
+          </g>
+          <circle cx="1636" cy="958" r="44" fill="#dcebf1" stroke="#c3dce7" strokeWidth="2" />
+          <circle cx="1636" cy="958" r="15" fill="#fcfbf8" />
+
+          {/* Carousel · 61 with subtle radial spokes */}
+          <g>
+            <circle cx="1736" cy="892" r="46" fill="#f1e5cf" stroke="#dcc8a3" strokeWidth="2.5" />
+            {[0, 45, 90, 135].map((deg) => (
+              <line
+                key={deg}
+                x1="1736"
+                y1="848"
+                x2="1736"
+                y2="936"
+                stroke="#e3d3b4"
+                strokeWidth="1.5"
+                transform={`rotate(${deg} 1736 892)`}
+              />
+            ))}
+            <circle cx="1736" cy="892" r="16" fill="#f1e5cf" />
+            <text x="1736" y="897" textAnchor="middle" fontSize="14.5" fontWeight="600" fill="#7c6a4c">
+              61
+            </text>
+          </g>
+
+          {/* Small kiosk near Northeast entrance (matches official map, clear of robot path) */}
+          <rect x="1232" y="454" width="36" height="24" rx="3" fill="#eee7d8" stroke="#dcd2be" strokeWidth="1.5" transform="rotate(24 1250 466)" />
         </g>
 
-        {/* Stalls */}
+        {/* Stalls (57 numbered wooden huts with crisp upright numbers) */}
         <g>
-          {STALLS.map(([n, cx, cy, r, w = 74, h = 44]) => (
+          {STALLS.map(([n, cx, cy, r, w = 64, h = 36]) => (
             <g key={n} transform={`rotate(${r} ${cx} ${cy})`}>
-              <rect x={cx - w / 2} y={cy - h / 2} width={w} height={h} rx="5" fill={sim ? '#ebedf3' : '#efe9dd'} stroke={sim ? '#d6d9e5' : '#e0d7c5'} strokeWidth="1.5" />
-              <text x={cx} y={cy + 6} textAnchor="middle" fontSize="16" fill="#a79f8d" fontWeight="500">
+              <rect
+                x={cx - w / 2}
+                y={cy - h / 2}
+                width={w}
+                height={h}
+                rx="5"
+                fill={sim ? '#ebedf3' : '#efe9dd'}
+                stroke={sim ? '#d5d9e6' : '#ddd2be'}
+                strokeWidth="1.5"
+              />
+              <text
+                x={cx}
+                y={cy + 5}
+                textAnchor="middle"
+                fontSize="14"
+                fill="#8e8574"
+                fontWeight="600"
+                transform={`rotate(${-r} ${cx} ${cy})`}
+              >
                 {n}
               </text>
             </g>
@@ -202,9 +301,9 @@ export default function KeskustoriMap({
         </g>
 
         {/* Street labels */}
-        <g className="fill-faint" fontSize="17" fontWeight="600" letterSpacing="3">
+        <g className="fill-faint" fontSize="16" fontWeight="600" letterSpacing="3">
           <text x="300" y="1236">HÄMEENKATU</text>
-          <text x="1884" y="760" transform="rotate(90 1884 760)" textAnchor="middle" fontSize="14">
+          <text x="1878" y="760" transform="rotate(90 1878 760)" textAnchor="middle" fontSize="14">
             TAMPEREEN TEATTERI
           </text>
         </g>
@@ -348,7 +447,7 @@ export default function KeskustoriMap({
         )}
       </svg>
 
-      {/* HTML overlay: corridor chips */}
+      {/* HTML overlay: corridor chips (desktop/tablet; mobile uses clean 2x2 grid below map to prevent overlap) */}
       {corridors.map((a) => {
         const geo = SLOTS[a.mapSlot as keyof typeof SLOTS]
         if (!geo) return null
@@ -364,18 +463,18 @@ export default function KeskustoriMap({
             onMouseEnter={() => setHover(a.id)}
             onMouseLeave={() => setHover(null)}
             onClick={() => onFocusArea?.(focusedAreaId === a.id ? null : a.id)}
-            className={`absolute z-10 rounded-lg border bg-white/95 px-2 py-1 text-left shadow-card backdrop-blur transition-all hover:shadow-lift ${
-              active === a.id ? 'border-ink' : a.rising ? (high ? 'border-danger/60' : 'border-warn/70') : 'border-line'
-            } ${active && active !== a.id ? 'opacity-50' : ''}`}
+            className={`absolute z-10 hidden border bg-white px-2 py-1 text-left transition-colors sm:block ${
+              active === a.id ? 'border-ink' : a.rising ? (high ? 'border-danger' : 'border-warn') : 'border-line-strong'
+            } ${hover && hover !== a.id ? 'opacity-65' : ''}`}
             style={{ left: p.left, top: p.top, transform: `translate(${tx}, -50%)` }}
           >
             <span className="flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: a.offline ? '#c9c4b8' : flowColor(level(a, maxRef?.[a.id])) }} />
+              <span className="h-1.5 w-1.5" style={{ background: a.offline ? '#c5c1b5' : flowColor(level(a, maxRef?.[a.id])) }} />
               <span className="text-[10.5px] font-medium leading-tight whitespace-nowrap text-ink-2">{a.name}</span>
               {a.offline ? (
-                <span className="rounded bg-[#ebe8e1] px-1 text-[8.5px] font-bold tracking-wider text-muted">OFFLINE</span>
+                <span className="border border-line bg-canvas px-1 font-mono text-[8.5px] font-bold tracking-wider text-muted">OFFLINE</span>
               ) : a.rising ? (
-                <span className={`rounded px-1 text-[8.5px] font-bold tracking-wider text-white ${high ? 'bg-danger' : 'bg-warn'}`}>RISING</span>
+                <span className={`px-1 font-mono text-[8.5px] font-bold tracking-wider text-white ${high ? 'bg-danger' : 'bg-warn'}`}>RISING</span>
               ) : null}
             </span>
             <span className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
@@ -385,9 +484,9 @@ export default function KeskustoriMap({
                 </span>
               ) : (
                 <>
-                  <span className="font-display text-[13px] font-semibold tnum text-ink">{fmt(a.latestCount)}</span>
-                  <span className="text-[9.5px] text-faint">/15 min</span>
-                  <span className={`text-[10.5px] font-semibold tnum ${a.rising ? (high ? 'text-danger' : 'text-warn-ink') : 'text-muted'}`}>{pct(a.changePercent)}</span>
+                  <span className="font-mono text-[12.5px] font-semibold tnum text-ink">{fmt(a.latestCount)}</span>
+                  <span className="font-mono text-[9.5px] text-faint">/15m</span>
+                  <span className={`font-mono text-[10.5px] font-semibold tnum ${a.rising ? (high ? 'text-danger' : 'text-warn-ink') : 'text-muted'}`}>{pct(a.changePercent)}</span>
                 </>
               )}
             </span>
@@ -395,17 +494,17 @@ export default function KeskustoriMap({
         )
       })}
 
-      {/* Weather chip */}
+      {/* Weather readout */}
       {weather !== undefined && (
-        <div className="absolute z-10 whitespace-nowrap rounded-lg border border-line bg-white/95 px-2.5 py-1.5 shadow-card" style={{ ...toPct(1895, 262), transform: 'translateX(-100%)' }}>
-          <div className="text-[9px] font-semibold uppercase tracking-[0.1em] text-faint">{weather?.stationName ?? 'Weather station'}</div>
-          <div className="mt-0.5 flex items-center gap-2.5 font-display text-[12.5px] font-semibold tnum text-ink">
+        <div className="absolute z-10 whitespace-nowrap border border-line-strong bg-white px-2.5 py-1.5" style={{ ...toPct(1895, 240), transform: 'translateX(-100%)' }}>
+          <div className="font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-faint">{weather?.stationName ?? 'Weather station'}</div>
+          <div className="mt-0.5 flex items-center gap-2.5 font-mono text-[12px] font-semibold tnum text-ink">
             <span className="flex items-center gap-1">
-              <CloudSnow size={14} className="text-forest-600" />
+              <CloudSnow size={13} className="text-forest-600" />
               {fmt1(weather?.temperatureC)} °C
             </span>
             <span className="flex items-center gap-1">
-              <Wind size={14} className="text-forest-600" />
+              <Wind size={13} className="text-forest-600" />
               {fmt1(weather?.windSpeedMs)} m/s
             </span>
           </div>
@@ -413,18 +512,18 @@ export default function KeskustoriMap({
       )}
 
       {robot && (
-        <div className="absolute z-10 flex items-center gap-1.5 rounded-lg bg-sim px-2 py-1 text-[11px] font-semibold text-white shadow-card" style={{ ...toPct(1345, 566) }}>
-          <Bot size={13} /> Puhdas-01 · {robot.decision}
+        <div className="absolute z-10 hidden items-center gap-1.5 whitespace-nowrap border border-sim bg-sim px-2 py-1 font-mono text-[10.5px] font-semibold text-white sm:flex" style={{ ...toPct(1895, 404), transform: 'translate(-100%, -50%)' }}>
+          <Bot size={12} /> Puhdas-01 · {robot.decision}
         </div>
       )}
 
-      {/* Transit wave pill above Keskustori tram & bus stop */}
+      {/* Transit wave tag above Keskustori tram & bus stop */}
       {transit?.surgeDetected && (
         <div
-          className="absolute z-10 flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#ecd6a8] bg-warn-soft/95 px-2 py-1 text-[10.5px] font-semibold text-warn-ink shadow-card"
+          className="absolute z-10 hidden items-center gap-1.5 whitespace-nowrap border border-warn bg-warn-soft px-2 py-1 font-mono text-[10px] font-semibold text-warn-ink sm:flex"
           style={{ ...toPct(835, 1212), transform: 'translate(-50%, -100%)' }}
         >
-          <Bus size={12} />
+          <Bus size={11} />
           Transit wave · ~{transit.estimatedWaveEtaMin ?? 10} min
         </div>
       )}
@@ -438,32 +537,65 @@ export default function KeskustoriMap({
         const below = parseFloat(p.top) < 40
         return (
           <div
-            className="pointer-events-none absolute z-20 w-60 rounded-xl border border-line bg-white p-3 shadow-lift"
+            className="pointer-events-none absolute z-20 w-60 border border-ink bg-white p-3"
             style={{ left: p.left, top: p.top, transform: `translate(-50%, ${below ? '24px' : 'calc(-100% - 24px)'})` }}
           >
-            <div className="flex items-center justify-between">
-              <span className="font-display text-[13.5px] font-semibold">{hovered.name}</span>
-              <span className="font-mono text-[10.5px] text-muted">{hovered.sensorId}</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-display text-[13px] font-semibold">{hovered.name}</span>
+              <span className="truncate font-mono text-[10px] text-muted">{hovered.sensorId}</span>
             </div>
-            <div className="mt-0.5 text-[11.5px] text-muted">
+            <div className="mt-0.5 text-[11px] text-muted">
               {geo.entrance}
               {hovered.direction ? ` · ${hovered.direction}` : ''}
             </div>
-            <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[12px]">
-              <dt className="text-muted">Readings / 15 min</dt>
-              <dd className="text-right font-semibold tnum">{hovered.offline ? 'No data' : fmt(hovered.latestCount)}</dd>
+            <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-line pt-2 text-[11.5px]">
+              <dt className="text-muted">Readings / 15m</dt>
+              <dd className="text-right font-mono font-semibold tnum">{hovered.offline ? 'No data' : fmt(hovered.latestCount)}</dd>
               <dt className="text-muted">Previous</dt>
-              <dd className="text-right tnum">{fmt(hovered.previousCount)}</dd>
+              <dd className="text-right font-mono tnum">{fmt(hovered.previousCount)}</dd>
               <dt className="text-muted">Change</dt>
-              <dd className="text-right tnum">{hovered.offline ? '—' : pct(hovered.changePercent)}</dd>
+              <dd className="text-right font-mono tnum">{hovered.offline ? '—' : pct(hovered.changePercent)}</dd>
               <dt className="text-muted">Samples</dt>
-              <dd className={`text-right tnum ${hovered.sampleCount < 15 ? 'text-warn-ink' : ''}`}>{hovered.sampleCount}/15</dd>
-              <dt className="text-muted">Projected +15 min</dt>
-              <dd className="text-right tnum">{hovered.offline ? '—' : fmt(hovered.projection.in15Min)}</dd>
+              <dd className={`text-right font-mono tnum ${hovered.sampleCount < 15 ? 'text-warn-ink' : ''}`}>{hovered.sampleCount}/15</dd>
+              <dt className="text-muted">Projected +15m</dt>
+              <dd className="text-right font-mono tnum">{hovered.offline ? '—' : fmt(hovered.projection.in15Min)}</dd>
             </dl>
           </div>
         )
       })()}
+      </div>
+
+      {/* Mobile-only compact entrance grid below map (zero overlapping map chips on <640px screens) */}
+      <div className="grid grid-cols-2 divide-x divide-y divide-line border-t border-line bg-surface sm:hidden">
+        {corridors.map((a) => {
+          const al = alertByArea[a.id]
+          const high = al?.severity === 'high'
+          return (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => onFocusArea?.(focusedAreaId === a.id ? null : a.id)}
+              className={`px-3 py-2 text-left ${active === a.id ? 'bg-canvas/70' : ''}`}
+            >
+              <div className="flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 shrink-0" style={{ background: a.offline ? '#c5c1b5' : flowColor(level(a, maxRef?.[a.id])) }} />
+                <span className="truncate text-[11px] font-medium text-ink-2">{a.name.replace(' Entrance', '')}</span>
+                {a.rising && (
+                  <span className={`ml-auto px-1 font-mono text-[8.5px] font-bold text-white ${high ? 'bg-danger' : 'bg-warn'}`}>RISING</span>
+                )}
+              </div>
+              <div className="mt-0.5 flex items-baseline gap-1.5 font-mono">
+                <span className="text-[13px] font-semibold tnum text-ink">{a.offline ? 'Offline' : fmt(a.latestCount)}</span>
+                {!a.offline && (
+                  <span className={`text-[10.5px] font-semibold tnum ${a.rising ? (high ? 'text-danger' : 'text-warn-ink') : 'text-muted'}`}>
+                    {pct(a.changePercent)}
+                  </span>
+                )}
+              </div>
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -474,33 +606,33 @@ function rank(a: OperationalAlert) {
 
 export function MapLegend({ sim = false, showRobot = true }: { sim?: boolean; showRobot?: boolean }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] text-muted">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[10.5px] text-muted">
       <span className="flex items-center gap-1.5">
-        <span className="flex h-2 overflow-hidden rounded-full">
+        <span className="flex h-2 overflow-hidden">
           <span className="w-3 bg-[#86b69d]" />
           <span className="w-3 bg-[#2d7558]" />
           <span className="w-3 bg-warn" />
           <span className="w-3 bg-danger" />
         </span>
-        Flow level (relative to corridor's daily range)
+        Flow level
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-full border-2 border-warn" /> Rising
+        <span className="h-2.5 w-2.5 border-2 border-warn" /> Rising
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-full border-2 border-danger" /> Sensor offline
+        <span className="h-2.5 w-2.5 border-2 border-danger" /> Offline
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-full border-2 border-dashed border-line-strong" /> Not monitored
+        <span className="h-2.5 w-2.5 border border-dashed border-line-strong" /> Not monitored
       </span>
       {sim && (
         <>
           <span className="flex items-center gap-1.5">
-            <span className="h-0 w-4 border-t-2 border-dotted border-sim" /> Real baseline
+            <span className="h-0 w-4 border-t-2 border-dotted border-sim" /> Baseline
           </span>
           {showRobot && (
             <span className="flex items-center gap-1.5">
-              <span className="h-0 w-4 border-t-2 border-dashed border-sim" /> Robot route (preview)
+              <span className="h-0 w-4 border-t-2 border-dashed border-sim" /> Robot route
             </span>
           )}
         </>
