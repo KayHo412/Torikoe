@@ -211,7 +211,7 @@ export default function KeskustoriMap({
         {ENTRANCES.filter((e) => !e.slot || !monitoredSlots.has(e.slot)).map((e) => (
           <g key={e.id}>
             <circle cx={e.x} cy={e.y} r="16" fill="#fff" stroke="#c9c4b8" strokeWidth="2.5" strokeDasharray="5 4" />
-            <text x={e.x} y={e.y + 40} textAnchor="middle" fontSize="14" fill="#9a9f9b" fontWeight="500">
+            <text x={e.x + e.labelDx} y={e.y + e.labelDy} textAnchor="middle" fontSize="14" fill="#9a9f9b" fontWeight="500">
               {e.label} · not monitored
             </text>
           </g>

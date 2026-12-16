@@ -63,12 +63,12 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
   },
   {
     id: 'walkway-surge',
-    name: 'Walkway Surge (+65 North)',
-    description: 'Simulates a sudden +65 pedestrian wave on Keskustori D North Walkway to trigger a steward check and alternate-route planning.',
+    name: 'Northwest Surge (+65)',
+    description: 'Simulates a sudden +65 pedestrian wave at Northwest Entrance to trigger a steward check and alternate-route planning.',
     icon: 'users',
     baseTimestamp: '15:30',
     areaOverrides: {
-      'keskustori-d-north-westbound': { deltaPeople: 65 },
+      'northwest-entrance': { deltaPeople: 65 },
     },
     weatherOverrides: {},
   },
@@ -87,12 +87,12 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
   {
     id: 'peak-winter-rush',
     name: 'Combined Peak Rush',
-    description: 'Combines surges on North Walkway (+80) and Tuomiokirkonkatu (+50) with −12°C temperature and 7.5 m/s wind.',
+    description: 'Combines surges at Northwest Entrance (+80) and Southeast Entrance (+50) with −12°C temperature and 7.5 m/s wind.',
     icon: 'zap',
     baseTimestamp: '15:30',
     areaOverrides: {
-      'keskustori-d-north-westbound': { deltaPeople: 80 },
-      'tuomiokirkonkatu-30-northbound': { deltaPeople: 50 },
+      'northwest-entrance': { deltaPeople: 80 },
+      'southeast-entrance': { deltaPeople: 50 },
     },
     weatherOverrides: {
       temperatureC: -12,
@@ -102,12 +102,12 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
   {
     id: 'freeze-thaw-rush',
     name: 'Freeze-Thaw Slush (−1°C)',
-    description: 'Near-freezing temperature (−1°C) with busy walkways (+60 North, +40 South) to trigger gritting and stroller/accessibility advisories.',
+    description: 'Near-freezing temperature (−1°C) with busy entrances (+60 Northwest, +40 Southeast) to trigger gritting and stroller/accessibility advisories.',
     icon: 'thermometer',
     baseTimestamp: '15:30',
     areaOverrides: {
-      'keskustori-d-north-westbound': { deltaPeople: 60 },
-      'keskustori-d-south-eastbound': { deltaPeople: 40 },
+      'northwest-entrance': { deltaPeople: 60 },
+      'southeast-entrance': { deltaPeople: 40 },
     },
     weatherOverrides: {
       temperatureC: -1,
@@ -117,11 +117,11 @@ export const SANDBOX_PRESETS: SandboxPreset[] = [
   {
     id: 'sensor-dropout',
     name: 'Sensor Dropout',
-    description: 'Simulates an offline sensor on Keskustori D North Walkway during the 16:15 peak to show false-alert suppression.',
+    description: 'Simulates an offline sensor at Northwest Entrance during the 16:15 peak to show false-alert suppression.',
     icon: 'wifi-off',
     baseTimestamp: '16:15',
     areaOverrides: {
-      'keskustori-d-north-westbound': { forceOffline: true },
+      'northwest-entrance': { forceOffline: true },
     },
     weatherOverrides: {},
   },

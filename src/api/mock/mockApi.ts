@@ -15,9 +15,9 @@ const alertState: AlertState = new Map()
 const delay = <T,>(v: T, ms = 90) => new Promise<T>((r) => setTimeout(() => r(v), ms))
 
 const A = {
-  west: 'keskustori-a-west-eastbound',
-  north: 'keskustori-b-north-southbound',
-  south: 'keskustori-d-south-eastbound',
+  northwest: 'northwest-entrance',
+  northeast: 'northeast-entrance',
+  southeast: 'southeast-entrance',
 }
 
 const PRESETS: SandboxPreset[] = [
@@ -30,10 +30,10 @@ const PRESETS: SandboxPreset[] = [
   },
   {
     id: 'walkway-surge',
-    name: 'Walkway Surge (+45%)',
-    description: 'A tram arrives and a choir starts on stage, sending a wave down the north walkway.',
+    name: 'Northwest Surge (+45%)',
+    description: 'A tram arrives and a choir starts on stage, sending a wave toward Northwest Entrance.',
     baseTimestamp: '15:30',
-    areaOverrides: { [A.north]: { deltaPeople: 24 } },
+    areaOverrides: { [A.northwest]: { deltaPeople: 24 } },
     icon: 'users',
   },
   {
@@ -49,16 +49,16 @@ const PRESETS: SandboxPreset[] = [
     name: 'Combined Peak Rush',
     description: 'Saturday peak meets harsh cold: surges on two entrances while wind chill drops.',
     baseTimestamp: '16:15',
-    areaOverrides: { [A.north]: { deltaPeople: 60 }, [A.south]: { deltaPeople: 45 } },
+    areaOverrides: { [A.northwest]: { deltaPeople: 60 }, [A.southeast]: { deltaPeople: 45 } },
     weatherOverrides: { temperatureC: -18, windSpeedMs: 11 },
     icon: 'zap',
   },
   {
     id: 'sensor-failure',
     name: 'Sensor Dropout',
-    description: 'The north walkway counter drops offline just as activity picks up nearby.',
+    description: 'The Northwest Entrance counter drops offline just as activity picks up nearby.',
     baseTimestamp: '15:30',
-    areaOverrides: { [A.north]: { forceOffline: true }, [A.west]: { deltaPeople: 45 } },
+    areaOverrides: { [A.northwest]: { forceOffline: true }, [A.northeast]: { deltaPeople: 45 } },
     icon: 'wifi-off',
   },
 ]

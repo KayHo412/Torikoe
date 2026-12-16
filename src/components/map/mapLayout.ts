@@ -43,23 +43,23 @@ export interface SlotGeometry {
 }
 
 export const SLOTS: Record<Exclude<MapSlot, 'ambient'>, SlotGeometry> = {
-  'west-corridor': {
+  'northwest-entrance': {
     path: 'M150 250 L320 330 L450 422 L560 480 L642 548',
     node: [320, 330],
     label: [80, 440],
     labelAlign: 'left',
     stack: [22, -26, 0, 62],
     forward: ['east', 'south', 'in'],
-    entrance: 'Kauppakatu entrance',
+    entrance: 'Northwest Entrance (Kauppakatu)',
   },
-  'north-walkway': {
+  'northeast-entrance': {
     path: 'M1300 466 L1180 462 Q1060 452 960 424 Q880 400 790 386',
     node: [1170, 461],
     label: [1080, 358],
     labelAlign: 'center',
     stack: [0, -26, 210, 0],
     forward: ['west', 'south', 'in'],
-    entrance: 'North entrance',
+    entrance: 'Northeast Entrance (Vanha kirkko)',
   },
   'north-bike': {
     path: 'M1300 436 L1180 432 Q1065 422 968 394 Q890 370 800 356',
@@ -70,14 +70,23 @@ export const SLOTS: Record<Exclude<MapSlot, 'ambient'>, SlotGeometry> = {
     forward: ['west'],
     entrance: 'North cycle lane',
   },
-  'south-walkway': {
-    path: 'M640 1168 L1000 1168 Q1150 1168 1300 1168 L1680 1168',
-    node: [900, 1168],
-    label: [960, 1112],
+  'southeast-entrance': {
+    path: 'M1080 1168 L1380 1168 L1680 1168 L1740 1150',
+    node: [1640, 1168],
+    label: [1520, 1112],
     labelAlign: 'center',
     stack: [0, 0, -230, 0],
     forward: ['east'],
-    entrance: 'Hämeenkatu',
+    entrance: 'Southeast Entrance (Hämeenkatu / Teatteri)',
+  },
+  'southwest-entrance': {
+    path: 'M110 1060 L220 995 L300 950 L385 925',
+    node: [300, 950],
+    label: [115, 865],
+    labelAlign: 'left',
+    stack: [0, 26, 0, -62],
+    forward: ['east', 'north', 'in'],
+    entrance: 'Southwest Entrance (Raatihuone)',
   },
   'south-bike': {
     path: 'M640 1192 L1000 1192 Q1150 1192 1300 1192 L1680 1192',
@@ -87,15 +96,6 @@ export const SLOTS: Record<Exclude<MapSlot, 'ambient'>, SlotGeometry> = {
     stack: [0, 0, -230, -60],
     forward: ['east'],
     entrance: 'Hämeenkatu cycle lane',
-  },
-  'east-street': {
-    path: 'M1850 1150 L1850 840 L1850 500',
-    node: [1850, 840],
-    label: [1835, 845],
-    labelAlign: 'right',
-    stack: [-24, 0, 0, -62],
-    forward: ['north'],
-    entrance: 'Teatteri edge',
   },
   'center-plaza': {
     path: 'M640 668 L800 668 L960 690',
@@ -109,16 +109,16 @@ export const SLOTS: Record<Exclude<MapSlot, 'ambient'>, SlotGeometry> = {
 }
 
 export const ENTRANCES = [
-  { id: 'kauppakatu', x: 330, y: 300, label: 'Kauppakatu', slot: 'west-corridor' },
-  { id: 'north', x: 1170, y: 465, label: 'North', slot: 'north-walkway' },
-  { id: 'raatihuone', x: 300, y: 950, label: 'Raatihuone', slot: null },
-  { id: 'hameenkatu', x: 1740, y: 1150, label: 'Hämeenkatu', slot: 'south-walkway' },
+  { id: 'northwest', x: 330, y: 300, label: 'Northwest Entrance', slot: 'northwest-entrance', labelDx: 0, labelDy: -28 },
+  { id: 'northeast', x: 1170, y: 465, label: 'Northeast Entrance', slot: 'northeast-entrance', labelDx: 20, labelDy: -30 },
+  { id: 'southwest', x: 300, y: 950, label: 'Southwest Entrance', slot: 'southwest-entrance', labelDx: -45, labelDy: 42 },
+  { id: 'southeast', x: 1740, y: 1150, label: 'Southeast Entrance', slot: 'southeast-entrance', labelDx: -60, labelDy: -28 },
 ] as const
 
 export const ROBOT = {
   holdPoint: [1400, 525] as [number, number],
   planned: 'M1400 525 L1300 478 L1180 474 Q1060 462 990 470 L720 432 L655 470 L642 548 L560 480 L450 422 L330 345',
   alternative: 'M1400 525 L1320 600 L1318 1140 L150 1140 L150 430 L330 345',
-  plannedCrosses: ['north-walkway', 'north-bike', 'center-plaza', 'west-corridor'] as MapSlot[],
-  alternativeCrosses: ['south-walkway', 'south-bike'] as MapSlot[],
+  plannedCrosses: ['northeast-entrance', 'north-bike', 'center-plaza', 'northwest-entrance'] as MapSlot[],
+  alternativeCrosses: ['southeast-entrance', 'southwest-entrance', 'south-bike'] as MapSlot[],
 }
