@@ -1,10 +1,10 @@
 // Backend API contract (served under /api, proxied to 127.0.0.1:3001).
 
 export type MapSlot =
-  | 'north-walkway'
-  | 'south-walkway'
-  | 'east-street'
-  | 'west-corridor'
+  | 'northwest-entrance'
+  | 'northeast-entrance'
+  | 'southeast-entrance'
+  | 'southwest-entrance'
   | 'south-bike'
   | 'north-bike'
   | 'center-plaza'

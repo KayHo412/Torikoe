@@ -28,12 +28,12 @@ const p90 = new Map(
 )
 
 const RECOMMENDATIONS: Record<MapSlot, string> = {
-  'west-corridor': 'Send a steward to the Kauppakatu entrance and keep the stall 1–5 frontage clear.',
-  'north-walkway': 'Open the secondary north lane by the Info point and pause deliveries through the north gate.',
+  'northwest-entrance': 'Send a steward to Northwest Entrance (Kauppakatu) and keep the stall 1–5 frontage clear.',
+  'northeast-entrance': 'Open the secondary lane at Northeast Entrance (Vanha kirkko) and pause deliveries through the north gate.',
   'north-bike': 'Remind cyclists to dismount and check the cycle lane is clear of queues.',
   'south-bike': 'Remind cyclists on Hämeenkatu to slow down near the Nysse stop crossing.',
-  'south-walkway': 'Monitor the Nysse stop crossing and guide visitors towards the east entrance.',
-  'east-street': 'Check the Teatteri edge and the Glögi terrace queue; consider a queue line.',
+  'southeast-entrance': 'Monitor Southeast Entrance (Hämeenkatu / Teatteri) and guide visitors smoothly past the stage.',
+  'southwest-entrance': 'Send a steward to Southwest Entrance (Raatihuone) and keep passage clear by Stall 24.',
   'center-plaza': 'Ask Donut Café staff to reorganise the queue along the stall row.',
   ambient: 'No action required.',
 }

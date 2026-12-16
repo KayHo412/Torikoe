@@ -10,10 +10,10 @@ export type SensorKind =
   | 'unknown';
 
 export type MapSlot =
-  | 'north-walkway'
-  | 'south-walkway'
-  | 'east-street'
-  | 'west-corridor'
+  | 'northwest-entrance'
+  | 'northeast-entrance'
+  | 'southeast-entrance'
+  | 'southwest-entrance'
   | 'south-bike'
   | 'north-bike'
   | 'center-plaza'

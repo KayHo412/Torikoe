@@ -73,58 +73,49 @@ function samplesFor(counts: (number | null)[], seed: number) {
 function build(): DemoArea[] {
   const defs: Array<Omit<DemoArea, 'counts' | 'samples'> & { profile: Profile; seed: number }> = [
     {
-      id: 'keskustori-a-west-eastbound',
-      name: 'Kauppakatu entrance',
-      sensorId: 'RT-KT-01',
-      direction: 'eastbound',
-      mapSlot: 'west-corridor',
+      id: 'northwest-entrance',
+      name: 'Northwest Entrance',
+      sensorId: 'RT-NW-01',
+      direction: 'westbound',
+      mapSlot: 'northwest-entrance',
       profile: { base: 58, lunch: 30, peak: 55, evening: 22 },
       seed: 11,
     },
     {
-      id: 'keskustori-b-north-southbound',
-      name: 'North walkway',
-      sensorId: 'RT-KT-02',
-      direction: 'southbound',
-      mapSlot: 'north-walkway',
+      id: 'northeast-entrance',
+      name: 'Northeast Entrance',
+      sensorId: 'RT-NE-02',
+      direction: 'eastbound',
+      mapSlot: 'northeast-entrance',
       profile: { base: 46, lunch: 22, peak: 64, evening: 30, peakAt: 16.2 },
       seed: 22,
     },
     {
-      id: 'keskustori-c-north-bike-westbound',
-      name: 'North cycle lane',
-      sensorId: 'RT-KT-03',
-      direction: 'westbound',
-      mapSlot: 'north-bike',
-      profile: { base: 14, lunch: 6, peak: 12, evening: 5 },
-      seed: 33,
-    },
-    {
-      id: 'keskustori-d-south-eastbound',
-      name: 'Hämeenkatu walkway',
-      sensorId: 'RT-KT-04',
+      id: 'southeast-entrance',
+      name: 'Southeast Entrance',
+      sensorId: 'RT-SE-03',
       direction: 'eastbound',
-      mapSlot: 'south-walkway',
+      mapSlot: 'southeast-entrance',
       profile: { base: 72, lunch: 34, peak: 48, evening: 40 },
       seed: 44,
     },
     {
-      id: 'keskustori-e-east-northbound',
-      name: 'Teatteri street edge',
-      sensorId: 'RT-KT-05',
-      direction: 'northbound',
-      mapSlot: 'east-street',
+      id: 'southwest-entrance',
+      name: 'Southwest Entrance',
+      sensorId: 'RT-SW-04',
+      direction: 'westbound',
+      mapSlot: 'southwest-entrance',
       profile: { base: 34, lunch: 10, peak: 30, evening: 38 },
       seed: 55,
     },
   ]
   return defs.map(({ profile, seed, ...rest }) => {
     const counts: (number | null)[] = series(profile, seed)
-    if (rest.mapSlot === 'north-bike') {
+    if (rest.mapSlot === 'northeast-entrance') {
       // Sensor gap 14:00–15:00 — distinguishes missing data from zero.
       for (let i = 12; i <= 16; i++) counts[i] = null
     }
-    if (rest.mapSlot === 'east-street') {
+    if (rest.mapSlot === 'southwest-entrance') {
       // Genuine zero readings during a short street closure.
       counts[8] = 0
       counts[9] = 0

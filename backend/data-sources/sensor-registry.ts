@@ -2,88 +2,62 @@ import type { MapSlot, SensorDefinition } from './types.js';
 
 /**
  * Known Tampere Reality Twin sensor catalog compiled from the challenge sensor sheets:
- * - Kävelykatu (Tuomiokirkonkatu 30)
- * - Keskustori D (North/South walkways, bike lanes, roadway, bus counters)
+ * - Joulutori Entrances (Keskustori D walkways mapped to NW / NE / SE / SW entrances)
+ * - Keskustori D (bike lanes, roadway, bus counters)
  * - Downtown Tampere mini weather stations (Sensorihubi 8, 14, 15, 16, 18, 20, 24, 25, 32)
  *
  * Dropping any new CSV with one of these IDs into `backend/data/reality-twin/` automatically
- * maps it to the right corridor, direction, and unit. Unknown IDs also work via fallback.
+ * maps it to the right entrance, direction, and unit. Unknown IDs also work via fallback.
  */
 const KNOWN_SENSORS: SensorDefinition[] = [
-  // --- Kävelykatu: Tuomiokirkonkatu 30 ---
-  {
-    sensorId: 'BrJbv5W7ta9L1TNfxm3Wr3xoK8zUM7cJ',
-    areaId: 'tuomiokirkonkatu-30-northbound',
-    areaName: 'Tuomiokirkonkatu 30 (Northbound)',
-    shortName: 'Tuomiokirkonkatu (N)',
-    kind: 'pedestrian',
-    corridorGroup: 'kavelykatu',
-    direction: 'northbound',
-    mapSlot: 'east-street',
-    unit: 'people / 15 min',
-    oppositeAreaId: 'tuomiokirkonkatu-30-southbound',
-  },
-  {
-    sensorId: 'sE_USiR5q5K9dY30oNL1TO4Yv-FdlfEO',
-    areaId: 'tuomiokirkonkatu-30-southbound',
-    areaName: 'Tuomiokirkonkatu 30 (Southbound)',
-    shortName: 'Tuomiokirkonkatu (S)',
-    kind: 'pedestrian',
-    corridorGroup: 'kavelykatu',
-    direction: 'southbound',
-    mapSlot: 'east-street',
-    unit: 'people / 15 min',
-    oppositeAreaId: 'tuomiokirkonkatu-30-northbound',
-  },
-
-  // --- Keskustori D: Pedestrian Walkways ---
+  // --- Tampereen Joulutori: 4 Official Entrances (Keskustori D Pedestrian Walkways) ---
   {
     sensorId: 'rnYHA9o1AJL-7YE6UkAK0MmY_hXPv6pv',
-    areaId: 'keskustori-d-north-westbound',
-    areaName: 'Keskustori D · North Walkway (W)',
-    shortName: 'North Walkway (W)',
+    areaId: 'northwest-entrance',
+    areaName: 'Northwest Entrance',
+    shortName: 'Northwest Entrance',
     kind: 'pedestrian',
-    corridorGroup: 'keskustori-d',
+    corridorGroup: 'joulutori-entrances',
     direction: 'westbound',
-    mapSlot: 'north-walkway',
+    mapSlot: 'northwest-entrance',
     unit: 'people / 15 min',
-    oppositeAreaId: 'keskustori-d-south-eastbound',
+    oppositeAreaId: 'southeast-entrance',
   },
   {
     sensorId: 'liAlaz8wJ7Dx7wH0OerewodmncSZc0dn',
-    areaId: 'keskustori-d-north-eastbound',
-    areaName: 'Keskustori D · North Walkway (E)',
-    shortName: 'North Walkway (E)',
+    areaId: 'northeast-entrance',
+    areaName: 'Northeast Entrance',
+    shortName: 'Northeast Entrance',
     kind: 'pedestrian',
-    corridorGroup: 'keskustori-d',
+    corridorGroup: 'joulutori-entrances',
     direction: 'eastbound',
-    mapSlot: 'north-walkway',
+    mapSlot: 'northeast-entrance',
     unit: 'people / 15 min',
-    oppositeAreaId: 'keskustori-d-south-eastbound',
+    oppositeAreaId: 'southeast-entrance',
   },
   {
     sensorId: 'Mw9V6GMqu-RXcz92Z64OT3n33bxCbq6F',
-    areaId: 'keskustori-d-south-eastbound',
-    areaName: 'Keskustori D · South Walkway (E)',
-    shortName: 'South Walkway (E)',
+    areaId: 'southeast-entrance',
+    areaName: 'Southeast Entrance',
+    shortName: 'Southeast Entrance',
     kind: 'pedestrian',
-    corridorGroup: 'keskustori-d',
+    corridorGroup: 'joulutori-entrances',
     direction: 'eastbound',
-    mapSlot: 'south-walkway',
+    mapSlot: 'southeast-entrance',
     unit: 'people / 15 min',
-    oppositeAreaId: 'keskustori-d-north-westbound',
+    oppositeAreaId: 'northwest-entrance',
   },
   {
     sensorId: 'UkB66krGOXiDKFNIM-JSpeLnechBphm2',
-    areaId: 'keskustori-d-south-westbound',
-    areaName: 'Keskustori D · South Walkway (W)',
-    shortName: 'South Walkway (W)',
+    areaId: 'southwest-entrance',
+    areaName: 'Southwest Entrance',
+    shortName: 'Southwest Entrance',
     kind: 'pedestrian',
-    corridorGroup: 'keskustori-d',
+    corridorGroup: 'joulutori-entrances',
     direction: 'westbound',
-    mapSlot: 'south-walkway',
+    mapSlot: 'southwest-entrance',
     unit: 'people / 15 min',
-    oppositeAreaId: 'keskustori-d-north-westbound',
+    oppositeAreaId: 'northwest-entrance',
   },
 
   // --- Keskustori D: Bike Lanes (pedestrian spillover & cyclists) ---
@@ -156,7 +130,7 @@ const KNOWN_SENSORS: SensorDefinition[] = [
     unit: 'people / 15 min',
   },
   {
-    sensorId: 'MmgQfFWJYPfwd6ZkLflcPu5HbGC7cRQt',
+    sensorId: 'MmgQfFWJYPfwd6ZkLfIcPu5HbGC7cRQt',
     areaId: 'keskustori-d-roadway-bus-east',
     areaName: 'Keskustori D · Buses (E)',
     shortName: 'Buses (E)',
@@ -324,7 +298,13 @@ const BY_AREA_ID = new Map<string, SensorDefinition>(
   KNOWN_SENSORS.map((sensor) => [sensor.areaId, sensor]),
 );
 
-const FALLBACK_SLOTS: MapSlot[] = ['west-corridor', 'center-plaza', 'north-walkway', 'south-walkway', 'east-street'];
+const FALLBACK_SLOTS: MapSlot[] = [
+  'northwest-entrance',
+  'northeast-entrance',
+  'southeast-entrance',
+  'southwest-entrance',
+  'center-plaza',
+];
 
 export function lookupSensor(sensorId: string, unitHint = '', fallbackIndex = 0): {
   definition: SensorDefinition;

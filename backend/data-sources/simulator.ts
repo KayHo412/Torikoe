@@ -1,4 +1,4 @@
-import type { PedestrianDataSource, PedestrianReading } from './types.js';
+import type { MapSlot, PedestrianDataSource, PedestrianReading } from './types.js';
 
 /** Deterministic example readings. These are fabricated, not sensor data. */
 export class SimulatedPedestrianDataSource implements PedestrianDataSource {
@@ -6,10 +6,11 @@ export class SimulatedPedestrianDataSource implements PedestrianDataSource {
   readonly isSimulated = true;
 
   getReadings(): PedestrianReading[] {
-    const samples: Record<string, { areaName: string; counts: number[] }> = {
-      'market-centre': { areaName: 'Market centre', counts: [108, 111, 109, 114, 117] },
-      'east-walkway': { areaName: 'East walkway', counts: [68, 72, 78, 91, 114] },
-      'south-entrance': { areaName: 'South entrance', counts: [49, 52, 55, 58, 61] },
+    const samples: Record<string, { areaName: string; mapSlot: MapSlot; counts: number[] }> = {
+      'northwest-entrance': { areaName: 'Northwest Entrance', mapSlot: 'northwest-entrance', counts: [68, 72, 78, 91, 114] },
+      'northeast-entrance': { areaName: 'Northeast Entrance', mapSlot: 'northeast-entrance', counts: [58, 62, 65, 69, 73] },
+      'southeast-entrance': { areaName: 'Southeast Entrance', mapSlot: 'southeast-entrance', counts: [84, 88, 92, 95, 99] },
+      'southwest-entrance': { areaName: 'Southwest Entrance', mapSlot: 'southwest-entrance', counts: [44, 46, 49, 52, 55] },
     };
     const timestamps = ['09:30', '09:45', '10:00', '10:15', '10:30'];
 
@@ -17,6 +18,7 @@ export class SimulatedPedestrianDataSource implements PedestrianDataSource {
       timestamps.map((timestamp, index): PedestrianReading => ({
         areaId,
         areaName: sample.areaName,
+        mapSlot: sample.mapSlot,
         timestamp,
         peoplePer15Min: sample.counts[index],
       })),
