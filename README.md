@@ -1,63 +1,131 @@
 # Torikoe
 
-Torikoe is a staff dashboard prototype for the Tampere Joulutori Innovation Challenge. It demonstrates:
+Operational decision-support dashboard for the **Tampere Joulutori Innovation Challenge 2026**.
 
-**Simulated pedestrian readings → area alert on the map → staff acknowledge or resolve**
+Torikoe pairs real **Tampere Reality Twin** pedestrian and microclimate telemetry with an interactive Keskustori layout so market staff can spot entrance surges, track freeze-thaw and wind-chill comfort conditions, coordinate stewards, preview bilingual visitor signage, and test "what-if" scenarios—including service-robot rerouting—before conditions escalate.
 
-All readings and alerts are explicitly simulated. The market map is schematic and is not a navigation or safety map. Torikoe does not detect real crowds or validate conditions on site.
+> **Pedestrian & weather telemetry → entrance alert on Keskustori map → steward action, persistent shift log & bilingual visitor guidance**
 
-## Stack and roles
+---
 
-- **Frontend:** React + TypeScript, served and built with Vite.
-- **API backend:** Node.js + TypeScript + Express. It serves dashboard readings and handles alert actions.
-- **Data source:** A replaceable TypeScript interface and deterministic simulator, separate from the rising-activity rule.
+## Key Capabilities
 
-Node.js has two distinct roles here: Vite uses it for frontend development/build tooling, and Express uses it to run the API backend.
+### 1. Today's Data — Multi-Day Reality Twin Replay
+- **Multi-day browsing (`15 Dec` | `16 Dec`):** Automatically merges and deduplicates per-minute Reality Twin CSV exports across days (`backend/data/reality-twin/`) and lands on each day's strongest market-hours surge.
+- **15-minute replay timeline:** Play/pause, step backward/forward, scrub the full day, or jump directly to detected surge markers.
+- **Keskustori schematic map:** Modeled on the official 2026 Joulutori layout (vendor stalls `1–56`, Munkkikahvila `57`, Glögiravintola `58`, Aito Sauna `59`, Karuselli `61`, Tampereen Teatteri, and Hämeenkatu). Hover any entrance corridor to preview live metrics or click its circle to pin situational badges (`Wheelchair friendly` / `Mobility caution`, `Slippery`, `Severe cold` / `Freezing`, `Windy`, `Crowded`, signal health).
+- **Persistent SQLite incident log:** Powered by Node.js built-in `node:sqlite` (`backend/data/torikoe-incidents.sqlite`). Alerts carry `DD MMM HH:MM EET` timestamps and remain open until staff explicitly resolve them with 1-click outcome tags (`Redirected crowd`, `Cleared stall queue`, `Gritted ice/slush`, `Checked — normal`). Past resolutions can be reopened or exported as `torikoe-shift-report.csv`.
+- **Bilingual visitor advisor & digital sign preview (FI / EN):** Identifies the calmest accessible entrance, drafts Finnish and English guidance notices, and opens a high-contrast municipal Keskustori entrance sign preview.
+- **Full-day activity trend:** Expandable Recharts timeline comparing entrance counts across the selected day.
 
-## Run locally
+### 2. What-If Sandbox & Robot Routing Preview
+- **Pure scenario simulation:** Independent of historical replay data—adjust per-entrance crowd levels, force sensor outages, or tune temperature and wind speed, or apply one-click presets.
+- **Short-term momentum (`+15m / +30m`):** Transparent damped linear heuristic (explicitly non-ML) showing projected near-term flow.
+- **Interactive service-robot routing (`Puhdas-01`):** Click a destination anywhere inside Keskustori to compute a live path that automatically reroutes around congested entrances.
+- **Control contract feed (`torikoe/robot/v1`):** Displays the structured JSON payload designed for downstream MQTT or webhook integration.
 
-Install dependencies once:
+---
 
-```sh
+## Getting Started
+
+### Prerequisites
+- **Node.js 24+** (uses built-in `node:sqlite`)
+- **npm 10+**
+
+### Install & Run Locally
+
+```bash
 npm install
-```
-
-Run the API backend and frontend together:
-
-```sh
 npm run dev
 ```
 
-Open the local URL printed by Vite (normally http://127.0.0.1:5173). Vite proxies `/api` requests to the Node.js API on `127.0.0.1:3001`.
+This starts both servers concurrently:
+- **Frontend (Vite + React 19):** `http://127.0.0.1:5173` (proxies `/api/*` to the backend)
+- **Backend (Express + TypeScript):** `http://127.0.0.1:3001`
 
-You can also run them separately in different terminals:
+### Individual Scripts
 
-```sh
-npm run dev:backend
-npm run dev:frontend
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Run backend and frontend together with hot reload |
+| `npm run dev:backend` | Run Express API in watch mode (`tsx watch`) |
+| `npm run dev:frontend` | Run Vite dev server only |
+| `npm run start:backend` | Run Express API once without watch mode |
+| `npm run build` | Type-check frontend + backend (`tsc`) and build production bundle |
+| `npm run format` | Format codebase with `oxfmt` |
+
+---
+
+## Reality Twin Data & Sensors
+
+Torikoe reads Tampere Reality Twin CSV exports from `backend/data/reality-twin/`. Multiple files for the same sensor are merged and deduplicated by minute automatically, and any full day with sufficient shared slots appears in the Replay date switcher.
+
+### Registered Sensors (`backend/data-sources/sensor-registry.ts`)
+
+| Location / Metric | Sensor ID | Status |
+| --- | --- | --- |
+| **Northwest Entrance** (Kauppakatu) | `rnYHA9o1AJL-7YE6UkAK0MmY_hXPv6pv` | Active (`15 Dec` & `16 Dec`) |
+| **Southeast Entrance** (Hämeenkatu) | `Mw9V6GMqu-RXcz92Z64OT3n33bxCbq6F` | Active (`15 Dec` & `16 Dec`) |
+| **Northeast Entrance** (Vanha kirkko) | `IiAlaz8wJ7Dx7wH0OerewodmncSZc0dn` | Registered (awaiting stable signal) |
+| **Southwest Entrance** (Raatihuone) | `UkB66krGOXiDKFNiM-JSpeLnechBphm2` | Registered (awaiting stable signal) |
+| **Sensorihubi 20 · Temperature** | `RASwrkIjWpAZmRU5_wsxuIlsXa7QrhIg` | Active (`15 Dec` & `16 Dec`) |
+| **Sensorihubi 20 · Wind Speed** | `9gDy2uz7Iz_sx7hSTfdDXhtkOgZG71Yy` | Active (`15 Dec` & `16 Dec`) |
+
+To add new Reality Twin exports, drop the CSV files into `backend/data/reality-twin/` and click **Reload CSVs** inside the **Data Sources** dialog (or `POST /api/sensors/reload`).
+
+---
+
+## Architecture
+
+```text
+Torikoe/
+├── backend/
+│   ├── index.ts                     # Express REST API (port 3001)
+│   ├── db.ts                        # Persistent SQLite IncidentStore (node:sqlite)
+│   ├── rules.ts                     # Surge detection, weather/freeze-thaw advisories, FI/EN guidance
+│   ├── sandbox.ts                   # Pure What-If simulation engine & presets
+│   ├── data-sources/
+│   │   ├── reality-twin-csv.ts      # Multi-day CSV loader, minute deduplication, wind chill
+│   │   ├── sensor-registry.ts       # Keskustori entrance & Sensorihubi 20 sensor metadata
+│   │   ├── simulator.ts             # Fallback deterministic simulator
+│   │   └── types.ts                 # Shared domain & DataSource interfaces
+│   └── data/reality-twin/           # Tampere Reality Twin CSV exports (15 Dec & 16 Dec 2026)
+└── src/
+    ├── App.tsx                      # Top navigation shell (Today's Data / What-If Sandbox)
+    ├── api/                         # Typed HTTP client, response types, offline demo fallback
+    ├── components/
+    │   ├── map/                     # Keskustori SVG map, layout geometry, entrance condition badges
+    │   └── ui/                      # Bilingual visitor advisor, digital sign preview, Data Sources modal
+    ├── features/
+    │   ├── today/                   # ReplayStrip (date switcher), KPI row, AlertsPanel, ActivityChart
+    │   └── sandbox/                 # ScenarioControls, Puhdas-01 pathfinding graph, torikoe/robot/v1 feed
+    └── hooks/                       # useTodayData, useSandbox
 ```
 
-For the frontend production build, run `npm run build`. To run only the API backend without watch mode, run `npm run start:backend`.
+### API Endpoints
 
-## Simulated readings and alert rule
+| Method & Path | Purpose |
+| --- | --- |
+| `GET /api/health` | Service health, active data mode (`csv` / `simulated`), file and slot counts |
+| `GET /api/timeline?date=YYYY-MM-DD` | 15-minute slots, surge timestamps, and available dates for the Replay bar |
+| `GET /api/series?date=YYYY-MM-DD` | Full-day entrance time series for the activity chart |
+| `GET /api/dashboard?index=N&date=YYYY-MM-DD` | Evaluated snapshot (areas, weather, advisories, FI/EN guidance, persisted alerts) |
+| `GET /api/incidents` | Full persistent SQLite incident log |
+| `GET /api/incidents/export.csv` | Download shift incident report as CSV |
+| `DELETE /api/incidents?at=...&date=...` | Clear persisted incident log |
+| `POST /api/alerts/:id/:action` | `acknowledge`, `resolve` (with optional outcome `note`), or `reset` an incident |
+| `GET /api/simulate/presets` | List built-in What-If scenario presets |
+| `POST /api/simulate` | Run pure What-If crowd & weather simulation |
+| `GET /api/sensors` | Loaded CSV files, sensor summaries, and detected data gaps |
+| `POST /api/sensors/reload` | Hot-reload CSVs from `backend/data/reality-twin/` |
 
-`backend/data-sources/simulator.ts` provides fabricated counts for three named areas at five 15-minute timestamps. Values mean people per 15-minute sample; the dashboard labels them as simulated.
+---
 
-`backend/rising-rule.ts` flags an area when its latest sample is at least 20% above the preceding sample. This describes a change in sample values only; it is not crowd detection or a safety assessment. Alert acknowledgement and resolution are held in memory and reset when the backend restarts.
+## Transparent Rules & Safety Boundaries
 
-## Connecting a real source later
-
-Add a CSV or API adapter under `backend/data-sources/` that implements `PedestrianDataSource` from `backend/data-sources/types.ts`. Return readings with an area id/name, timestamp, and people-per-15-minute value, and provide an accurate source label. Select the adapter when constructing the API in `backend/index.ts`; the dashboard response and alert rule can continue to consume the same reading shape.
-
-## Future development
-
-Planned Keskustori-specific enhancements (see also [FRONTEND_PROPOSAL.md](FRONTEND_PROPOSAL.md)):
-
-- **Freeze-thaw surface checks (`-3°C` to `+2°C`):** Prompt gritting/sanding checks when near-freezing temperatures coincide with heavy walkway traffic.
-- **Commuter vs. market perimeter guidance:** Help staff keep Hämeenkatu transit-commuter bypasses clear when market-side stall queues grow.
-- **Accessibility & stroller checks:** Add explicit stroller/wheelchair clearance checks to peak-hour steward prompts.
-- **Multimodal transit & bike-lane spillover:** Ingest Keskustori D `bus_count`, `tram_count`, and bike-lane `pedestrian_count` feeds to anticipate transit waves and spot walkway spillover.
-- **Open-square wind-tunnel clustering:** Use wind direction and gusts from downtown `Sensorihubi` stations to anticipate clustering around sheltered food and *glögi* zones.
-- **Live schematic map in What-If Sandbox:** Show real-time corridor highlights on the schematic map as sandbox sliders are adjusted.
-- **Authorized live API & multi-week forecasting:** Swap the CSV replay adapter for an authorized live Reality Twin data feed and upgrade the rule-based trend heuristic once multi-week history is available.
-
+- **Rising-activity rule:** Flags an entrance when its latest 15-minute count rises by **≥ 20%** over the preceding 15-minute interval (with a baseline of at least **15 people**) and sensor signal is healthy (**≥ 5/15** one-minute samples).
+- **Weather & surface advisories:**
+  - **Freeze-thaw surface check:** Triggered between `-3°C` and `+2°C` when foot traffic compacts snow into slick ice/slush.
+  - **Wind chill & strong wind:** Flags cold exposure (`≤ -10°C` feels-like) and high-wind gusts (`≥ 6 m/s`).
+- **Sensor health protection:** Entrances with `< 5/15` samples are marked offline and suppressed from automated surge alerts to prevent false positives.
+- **Decision-support only:** Torikoe is an operational aid—market staff always make the final decision. The Keskustori layout is schematic and is **not** an emergency evacuation plan. The `+15m / +30m` sandbox projection is a damped linear heuristic, not a trained machine-learning forecast.
