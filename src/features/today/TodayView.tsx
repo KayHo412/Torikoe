@@ -4,6 +4,8 @@ import useTodayData from '../../hooks/useTodayData'
 import KeskustoriMap, { MapLegend } from '../../components/map/KeskustoriMap'
 import SourceTag from '../../components/ui/SourceTag'
 import PageHeader, { ProvenancePill } from '../../components/ui/PageHeader'
+import AccessibilityComfortCard from '../../components/ui/AccessibilityComfortCard'
+import MicroClimatePanel from '../../components/ui/MicroClimatePanel'
 import ReplayStrip from './ReplayStrip'
 import KpiRow from './KpiRow'
 import AlertsPanel from './AlertsPanel'
@@ -52,6 +54,7 @@ export default function TodayView({ reloadKey = 0 }: { reloadKey?: number }) {
               areas={current.areas}
               alerts={current.alerts}
               weather={current.weather}
+              transit={current.transit}
               focusedAreaId={hover ?? focus}
               onFocusArea={setFocus}
               maxRef={Object.keys(maxRef).length ? maxRef : undefined}
@@ -78,6 +81,15 @@ export default function TodayView({ reloadKey = 0 }: { reloadKey?: number }) {
           </div>
         </section>
       </div>
+
+      {(current.accessibility || current.transit || (current.weatherStations?.length ?? 0) > 0) && (
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+          {current.accessibility && <AccessibilityComfortCard summary={current.accessibility} />}
+          {(current.transit || (current.weatherStations?.length ?? 0) > 0) && (
+            <MicroClimatePanel transit={current.transit} weatherStations={current.weatherStations} />
+          )}
+        </div>
+      )}
 
       <ActivityChart timeline={timeline} series={series} cache={cache} version={version} current={current} onSelect={setIndex} />
       <p className="text-[10.5px] text-faint">Readings are sensor counts per corridor per 15 minutes, not unique visitors. Rule: {current.rule}</p>

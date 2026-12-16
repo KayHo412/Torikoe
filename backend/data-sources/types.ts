@@ -5,6 +5,8 @@ export type SensorKind =
   | 'weather_wind_chill'
   | 'weather_rain'
   | 'bus'
+  | 'tram'
+  | 'car'
   | 'bicycle'
   | 'roadway_pedestrian'
   | 'unknown';
@@ -43,6 +45,7 @@ export interface PedestrianReading {
   sampleCount?: number;
   bucketIso?: string;
   offline?: boolean;
+  simulatedBaseline?: boolean;
 }
 
 export interface WeatherSnapshot {
@@ -54,6 +57,41 @@ export interface WeatherSnapshot {
   tempSensorId?: string;
   windSensorId?: string;
   source: 'reality-twin-csv' | 'sandbox-override' | 'unavailable';
+}
+
+export interface WeatherStationReading {
+  stationId: string;
+  stationName: string;
+  zone: string;
+  temperatureC: number | null;
+  windSpeedMs: number | null;
+  windChillC: number | null;
+  source: 'reality-twin-csv' | 'sandbox-override';
+}
+
+export interface TransitSnapshot {
+  timestamp: string;
+  busesPer15Min: number | null;
+  previousBusesPer15Min: number | null;
+  tramsPer15Min: number | null;
+  previousTramsPer15Min: number | null;
+  carsPer15Min: number | null;
+  publicTransitTotal: number | null;
+  surgeDetected: boolean;
+  estimatedWaveEtaMin: number | null;
+  source: 'reality-twin-csv' | 'sandbox-override' | 'unavailable';
+}
+
+export interface AccessibilityComfortSummary {
+  strollerPassability: 'smooth' | 'caution' | 'difficult';
+  queueComfort: 'comfortable' | 'chilly' | 'harsh';
+  recommendedEntrance: {
+    areaId: string;
+    areaName: string;
+    reason: string;
+  } | null;
+  factors: string[];
+  staffNoticeDraft: string;
 }
 
 export interface DataGap {
@@ -124,6 +162,8 @@ export interface PedestrianDataSource {
   readonly isSimulated: boolean;
   getReadings(options?: { at?: string; index?: number }): PedestrianReading[];
   getWeather?(options?: { at?: string; index?: number }): WeatherSnapshot | null;
+  getWeatherStations?(options?: { at?: string; index?: number }): WeatherStationReading[];
+  getTransit?(options?: { at?: string; index?: number }): TransitSnapshot | null;
   getAvailableTimestamps?(): string[];
   getDefaultTimestamp?(): string;
   getLoadedSensors?(): LoadedSensorSummary[];

@@ -10,7 +10,9 @@ import type {
   PedestrianDataSource,
   PedestrianReading,
   SensorDefinition,
+  TransitSnapshot,
   WeatherSnapshot,
+  WeatherStationReading,
 } from './types.js';
 
 interface RawCsvRow {
@@ -37,6 +39,63 @@ interface ParsedPedestrianSeries {
 interface ParsedWeatherSeries {
   definition: SensorDefinition;
   rows: RawCsvRow[];
+}
+
+interface ParsedWeatherStation {
+  stationId: string;
+  stationName: string;
+  zone: string;
+  temp?: ParsedWeatherSeries;
+  wind?: ParsedWeatherSeries;
+}
+
+const STATION_ZONES: Record<string, string> = {
+  'Sensorihubi 8': 'Hämeenkatu West',
+  'Sensorihubi 14': 'Frenckell (sheltered)',
+  'Sensorihubi 15': 'Tammerkoski edge',
+  'Sensorihubi 16': 'Verkatehtaankatu',
+  'Sensorihubi 18': 'Keskustori South',
+  'Sensorihubi 20': 'Keskustori Open Square',
+  'Sensorihubi 24': 'Koskipuisto Breeze',
+  'Sensorihubi 25': 'Laukontori Waterfront',
+  'Sensorihubi 32': 'Rautatieasema',
+};
+
+function buildBuckets(rows: RawCsvRow[]): Map<string, BucketEntry> {
+  const buckets = new Map<string, BucketEntry>();
+  for (const row of rows) {
+    const { bucketIso, label, bucketStartMs } = toTampereBucket(row.timestampMs);
+    const existing = buckets.get(bucketIso);
+    if (existing) {
+      existing.sum += row.value;
+      existing.sampleCount += 1;
+    } else {
+      buckets.set(bucketIso, {
+        bucketIso,
+        label,
+        bucketStartMs,
+        sum: row.value,
+        sampleCount: 1,
+      });
+    }
+  }
+  return buckets;
+}
+
+export function detectTransitSurge(
+  buses: number | null,
+  prevBuses: number | null,
+  trams: number | null,
+): boolean {
+  const total = (buses ?? 0) + (trams ?? 0);
+  if (buses !== null && buses >= 8) return true;
+  if (buses !== null && trams !== null && total >= 10) return true;
+  if (buses !== null && prevBuses !== null && prevBuses >= 3 && buses >= 5) {
+    const pct = ((buses - prevBuses) / prevBuses) * 100;
+    if (pct >= 35) return true;
+  }
+  if (trams !== null && trams >= 4) return true;
+  return false;
 }
 
 const TAMPERE_OFFSET_MINUTES = 120; // Europe/Helsinki winter time (EET, UTC+2)
@@ -161,6 +220,10 @@ export class RealityTwinCsvDataSource implements PedestrianDataSource {
 
   private readonly dataDir: string;
   private pedestrianSeries: ParsedPedestrianSeries[] = [];
+  private busSeries: ParsedPedestrianSeries[] = [];
+  private tramSeries: ParsedPedestrianSeries[] = [];
+  private carSeries: ParsedPedestrianSeries[] = [];
+  private weatherStations = new Map<string, ParsedWeatherStation>();
   private tempSeries: ParsedWeatherSeries | null = null;
   private windSeries: ParsedWeatherSeries | null = null;
   private loadedSensors: LoadedSensorSummary[] = [];
@@ -178,6 +241,10 @@ export class RealityTwinCsvDataSource implements PedestrianDataSource {
 
   reload(): void {
     this.pedestrianSeries = [];
+    this.busSeries = [];
+    this.tramSeries = [];
+    this.carSeries = [];
+    this.weatherStations.clear();
     this.tempSeries = null;
     this.windSeries = null;
     this.loadedSensors = [];
@@ -218,28 +285,29 @@ export class RealityTwinCsvDataSource implements PedestrianDataSource {
       });
 
       if (definition.kind === 'pedestrian') {
-        const buckets = new Map<string, BucketEntry>();
-        for (const row of rows) {
-          const { bucketIso, label, bucketStartMs } = toTampereBucket(row.timestampMs);
-          const existing = buckets.get(bucketIso);
-          if (existing) {
-            existing.sum += row.value;
-            existing.sampleCount += 1;
-          } else {
-            buckets.set(bucketIso, {
-              bucketIso,
-              label,
-              bucketStartMs,
-              sum: row.value,
-              sampleCount: 1,
-            });
-          }
+        this.pedestrianSeries.push({ definition, buckets: buildBuckets(rows) });
+      } else if (definition.kind === 'bus') {
+        this.busSeries.push({ definition, buckets: buildBuckets(rows) });
+      } else if (definition.kind === 'tram') {
+        this.tramSeries.push({ definition, buckets: buildBuckets(rows) });
+      } else if (definition.kind === 'car') {
+        this.carSeries.push({ definition, buckets: buildBuckets(rows) });
+      } else if (definition.kind === 'weather_temp' || definition.kind === 'weather_wind') {
+        const stationName = definition.shortName || 'Sensorihubi';
+        const stationId = stationName.toLowerCase().replace(/\s+/g, '-');
+        const entry = this.weatherStations.get(stationId) ?? {
+          stationId,
+          stationName,
+          zone: STATION_ZONES[stationName] ?? 'Downtown Tampere',
+        };
+        if (definition.kind === 'weather_temp') {
+          if (!entry.temp) entry.temp = { definition, rows };
+          if (!this.tempSeries) this.tempSeries = { definition, rows };
+        } else {
+          if (!entry.wind) entry.wind = { definition, rows };
+          if (!this.windSeries) this.windSeries = { definition, rows };
         }
-        this.pedestrianSeries.push({ definition, buckets });
-      } else if (definition.kind === 'weather_temp' && !this.tempSeries) {
-        this.tempSeries = { definition, rows };
-      } else if (definition.kind === 'weather_wind' && !this.windSeries) {
-        this.windSeries = { definition, rows };
+        this.weatherStations.set(stationId, entry);
       }
     }
 
@@ -419,6 +487,78 @@ export class RealityTwinCsvDataSource implements PedestrianDataSource {
       tempSensorId: this.tempSeries?.definition.sensorId,
       windSensorId: this.windSeries?.definition.sensorId,
       source: tempRow || windRow ? 'reality-twin-csv' : 'unavailable',
+    };
+  }
+
+  getWeatherStations(options?: { at?: string; index?: number }): WeatherStationReading[] {
+    if (!this.sharedBuckets.length || !this.weatherStations.size) return [];
+    const endIdx = this.resolveEndIndex(options);
+    const bucket = this.sharedBuckets[endIdx];
+    const targetMs = bucket.bucketStartMs + BUCKET_MS / 2;
+
+    const readings: WeatherStationReading[] = [];
+    for (const station of this.weatherStations.values()) {
+      const tempRow = station.temp ? nearestWeatherRow(station.temp.rows, targetMs) : null;
+      const windRow = station.wind ? nearestWeatherRow(station.wind.rows, targetMs) : null;
+      const temperatureC = tempRow ? Number(tempRow.value.toFixed(1)) : null;
+      const windSpeedMs = windRow ? Number(windRow.value.toFixed(2)) : null;
+      readings.push({
+        stationId: station.stationId,
+        stationName: station.stationName,
+        zone: station.zone,
+        temperatureC,
+        windSpeedMs,
+        windChillC: computeWindChillC(temperatureC, windSpeedMs),
+        source: 'reality-twin-csv',
+      });
+    }
+    return readings;
+  }
+
+  private sumBucketSeries(seriesList: ParsedPedestrianSeries[], bucketIso: string | undefined): number | null {
+    if (!bucketIso || !seriesList.length) return null;
+    let total = 0;
+    let found = false;
+    for (const series of seriesList) {
+      const entry = series.buckets.get(bucketIso);
+      if (entry && entry.sampleCount >= 5) {
+        total += entry.sum;
+        found = true;
+      }
+    }
+    return found ? Math.round(total) : null;
+  }
+
+  getTransit(options?: { at?: string; index?: number }): TransitSnapshot | null {
+    if (!this.sharedBuckets.length) return null;
+    const endIdx = this.resolveEndIndex(options);
+    const bucket = this.sharedBuckets[endIdx];
+    const prevBucket = endIdx > 0 ? this.sharedBuckets[endIdx - 1] : undefined;
+
+    const busesPer15Min = this.sumBucketSeries(this.busSeries, bucket.bucketIso);
+    const previousBusesPer15Min = this.sumBucketSeries(this.busSeries, prevBucket?.bucketIso);
+    const tramsPer15Min = this.sumBucketSeries(this.tramSeries, bucket.bucketIso);
+    const previousTramsPer15Min = this.sumBucketSeries(this.tramSeries, prevBucket?.bucketIso);
+    const carsPer15Min = this.sumBucketSeries(this.carSeries, bucket.bucketIso);
+
+    const hasAny = busesPer15Min !== null || tramsPer15Min !== null || carsPer15Min !== null;
+    const publicTransitTotal =
+      busesPer15Min !== null || tramsPer15Min !== null
+        ? (busesPer15Min ?? 0) + (tramsPer15Min ?? 0)
+        : null;
+    const surgeDetected = detectTransitSurge(busesPer15Min, previousBusesPer15Min, tramsPer15Min);
+
+    return {
+      timestamp: bucket.label,
+      busesPer15Min,
+      previousBusesPer15Min,
+      tramsPer15Min,
+      previousTramsPer15Min,
+      carsPer15Min,
+      publicTransitTotal,
+      surgeDetected,
+      estimatedWaveEtaMin: surgeDetected ? 10 : null,
+      source: hasAny ? 'reality-twin-csv' : 'unavailable',
     };
   }
 }

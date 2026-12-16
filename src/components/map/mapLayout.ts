@@ -123,12 +123,12 @@ export const ENTRANCES = [
   { id: 'northwest', x: 330, y: 300, label: 'Northwest Entrance', slot: 'northwest-entrance', labelDx: 0, labelDy: -28 },
   { id: 'northeast', x: 1180, y: 465, label: 'Northeast Entrance', slot: 'northeast-entrance', labelDx: 20, labelDy: -30 },
   { id: 'southwest', x: 300, y: 950, label: 'Southwest Entrance', slot: 'southwest-entrance', labelDx: -45, labelDy: 42 },
-  { id: 'southeast', x: 978, y: 800, label: 'Southeast Entrance', slot: 'southeast-entrance', labelDx: -60, labelDy: -28 },
+  { id: 'southeast', x: 1710, y: 1085, label: 'Southeast Entrance', slot: 'southeast-entrance', labelDx: -60, labelDy: -28 },
 ] as const
 
 export const ROBOT = {
   holdPoint: [1400, 525] as [number, number],
-  planned: 'M1400 525 L1300 400 L1000 400 L980 470 L720 432 L655 470 L642 548 L560 480 L450 422 L330 345',
+  planned: 'M1400 525 L1300 470 L1180 465 Q1060 442 965 446 L720 422 L655 468 L642 548 L560 480 L450 422 L330 345',
   alternative: 'M1400 525 L1320 600 L1318 1140 L150 1140 L150 430 L330 345',
   plannedCrosses: ['northeast-entrance', 'north-bike', 'center-plaza', 'northwest-entrance'] as MapSlot[],
   alternativeCrosses: ['southeast-entrance', 'southwest-entrance', 'south-bike'] as MapSlot[],

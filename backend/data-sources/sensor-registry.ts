@@ -151,6 +151,28 @@ const KNOWN_SENSORS: SensorDefinition[] = [
     mapSlot: 'center-plaza',
     unit: 'buses / 15 min',
   },
+  {
+    sensorId: 'tb5249Ezeq-MOI4krTrwDxTLVKDXsjLR',
+    areaId: 'keskustori-d-roadway-tram-east',
+    areaName: 'Keskustori D · Trams / Ratikka (E)',
+    shortName: 'Trams (E)',
+    kind: 'tram',
+    corridorGroup: 'keskustori-d',
+    direction: 'eastbound',
+    mapSlot: 'center-plaza',
+    unit: 'trams / 15 min',
+  },
+  {
+    sensorId: 'E7kGzyg_WGSiknl6lGimN2LcUTYaHDvC',
+    areaId: 'keskustori-d-roadway-car-east',
+    areaName: 'Keskustori D · Cars (E)',
+    shortName: 'Cars (E)',
+    kind: 'car',
+    corridorGroup: 'keskustori-d',
+    direction: 'eastbound',
+    mapSlot: 'center-plaza',
+    unit: 'cars / 15 min',
+  },
 
   // --- Downtown Tampere Mini Weather Stations (Sensorihubi) ---
   // Sensorihubi 20 (primary exported station)

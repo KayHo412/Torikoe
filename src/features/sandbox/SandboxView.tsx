@@ -1,11 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { Bot, Eye, EyeOff, Info, ShieldCheck } from 'lucide-react'
-import { mockApi } from '../../api/mock/mockApi'
-import type { AreaOverride, DashboardResponse, SandboxPreset, SimulateResponse, TimelineResponse, WeatherOverride } from '../../api/types'
+import { api } from '../../api/client'
+import type {
+  AreaOverride,
+  DashboardResponse,
+  MicroClimateOverride,
+  SandboxPreset,
+  SimulateResponse,
+  TimelineResponse,
+  TransitOverride,
+  WeatherOverride,
+} from '../../api/types'
 import { SEVERITY_RANK, isCorridor } from '../../lib/format'
 import SourceTag from '../../components/ui/SourceTag'
 import PageHeader, { ProvenancePill } from '../../components/ui/PageHeader'
+import AccessibilityComfortCard from '../../components/ui/AccessibilityComfortCard'
+import MicroClimatePanel from '../../components/ui/MicroClimatePanel'
 import KeskustoriMap, { MapLegend } from '../../components/map/KeskustoriMap'
 import { AdvisoryItem, AlertCard } from '../today/AlertsPanel'
 import ScenarioPicker from './ScenarioPicker'
@@ -23,6 +34,8 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
   const [base, setBase] = useState<string | null>(null)
   const [areaOverrides, setAreaOverrides] = useState<Record<string, AreaOverride>>({})
   const [weatherOverrides, setWeatherOverrides] = useState<WeatherOverride>({})
+  const [transitOverrides, setTransitOverrides] = useState<TransitOverride>({})
+  const [microClimateOverrides, setMicroClimateOverrides] = useState<MicroClimateOverride>({})
   const [focused, setFocused] = useState<string | null>(null)
   const [showRobot, setShowRobot] = useState(true)
   const [baseline, setBaseline] = useState<DashboardResponse | null>(null)
@@ -37,13 +50,15 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
     setBase((b) => p.baseTimestamp ?? b ?? fallbackBase ?? '')
     setAreaOverrides(p.areaOverrides ?? {})
     setWeatherOverrides(p.weatherOverrides ?? {})
+    setTransitOverrides(p.transitOverrides ?? {})
+    setMicroClimateOverrides(p.microClimateOverrides ?? {})
     const first = Object.keys(p.areaOverrides ?? {})[0]
     if (first) setFocused(first)
   }, [])
 
   useEffect(() => {
     baselineCache.current.clear()
-    Promise.all([mockApi.presets(), mockApi.timeline()]).then(([pr, tl]) => {
+    Promise.all([api.presets(), api.timeline()]).then(([pr, tl]) => {
       setPresets(pr.presets)
       setTimeline(tl)
       if (pr.presets[0]) applyPreset(pr.presets[0], tl.defaultTimestamp)
@@ -55,7 +70,7 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
     if (!base) return
     const hit = baselineCache.current.get(base)
     if (hit) return setBaseline(hit)
-    mockApi.dashboardAt(base).then((d) => {
+    api.dashboardAt(base, { sandboxBaseline: true }).then((d) => {
       baselineCache.current.set(base, d)
       setBaseline(d)
     })
@@ -67,16 +82,26 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
     setPending(true)
     const id = ++req.current
     const t = setTimeout(() => {
-      mockApi
-        .simulate({ baseTimestamp: base, presetId: modified ? undefined : (presetId ?? undefined), areaOverrides, weatherOverrides })
+      api
+        .simulate({
+          baseTimestamp: base,
+          presetId: modified ? undefined : (presetId ?? undefined),
+          areaOverrides,
+          weatherOverrides,
+          transitOverrides,
+          microClimateOverrides,
+        })
         .then((r) => id === req.current && setSim(r))
         .finally(() => id === req.current && setPending(false))
     }, 150)
     return () => clearTimeout(t)
-  }, [base, presetId, modified, areaOverrides, weatherOverrides])
+  }, [base, presetId, modified, areaOverrides, weatherOverrides, transitOverrides, microClimateOverrides])
 
   const corridors = useMemo(() => (baseline?.areas ?? []).filter(isCorridor), [baseline])
-  const plan = useMemo(() => (sim && baseline ? planRobot(sim.areas, baseline.areas, sim.alerts, sim.weather) : null), [sim, baseline])
+  const plan = useMemo(
+    () => (sim && baseline ? planRobot(sim.areas, baseline.areas, sim.alerts, sim.weather, sim.transit) : null),
+    [sim, baseline],
+  )
 
   const header = <PageHeader crumb="What-If Sandbox" pill={<ProvenancePill tone="sim">What-If Sandbox · Simulated scenario</ProvenancePill>} />
 
@@ -120,11 +145,24 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
               mark()
               setWeatherOverrides(w)
             }}
+            transitOverrides={transitOverrides}
+            onTransit={(tr) => {
+              mark()
+              setTransitOverrides(tr)
+            }}
+            baselineTransit={baseline.transit ?? null}
+            microClimateOverrides={microClimateOverrides}
+            onMicroClimate={(mc) => {
+              mark()
+              setMicroClimateOverrides(mc)
+            }}
             baselineWeather={baseline.weather}
             simWindChill={sim.weather?.windChillC ?? null}
             onReset={() => {
               setAreaOverrides({})
               setWeatherOverrides({})
+              setTransitOverrides({})
+              setMicroClimateOverrides({})
               setPresetId(null)
               setModified(false)
             }}
@@ -159,13 +197,14 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
                 {showRobot ? <Eye size={11} /> : <EyeOff size={11} />}
                 {showRobot ? 'Robot preview: On' : 'Robot preview: Off'}
               </button>
-              <span className="ml-auto text-[11px] text-faint">Base: mock readings at {base} EET</span>
+              <span className="ml-auto text-[11px] text-faint">Base: real CSV at {base} EET (NE/SW simulated)</span>
             </div>
             <div className="overflow-hidden rounded-lg border border-sim/20 bg-[#f7f8fc]">
               <KeskustoriMap
                 areas={sim.areas}
                 alerts={sim.alerts}
                 weather={sim.weather}
+                transit={sim.transit}
                 mode="simulated"
                 baselineAreas={baseline.areas}
                 focusedAreaId={focused}
@@ -218,6 +257,15 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
           </div>
         </section>
       </div>
+
+      {(sim.accessibility || sim.transit || (sim.weatherStations?.length ?? 0) > 0) && (
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+          {sim.accessibility && <AccessibilityComfortCard summary={sim.accessibility} simulated />}
+          {(sim.transit || (sim.weatherStations?.length ?? 0) > 0) && (
+            <MicroClimatePanel transit={sim.transit} weatherStations={sim.weatherStations} simulated />
+          )}
+        </div>
+      )}
 
       <div className={`grid grid-cols-1 gap-3 ${showRobot ? 'xl:grid-cols-[minmax(0,1fr)_420px]' : ''}`}>
         <ProjectionChart areas={sim.areas} timestamps={sim.timestamps} />

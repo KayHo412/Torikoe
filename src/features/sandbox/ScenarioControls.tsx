@@ -1,5 +1,14 @@
-import { RotateCcw, Thermometer, Users, Wind } from 'lucide-react'
-import type { AreaOverride, EvaluatedArea, WeatherOverride, WeatherSnapshot } from '../../api/types'
+import { useState } from 'react'
+import { Bus, ChevronDown, Compass, RotateCcw, Thermometer, TramFront, Users, Wind } from 'lucide-react'
+import type {
+  AreaOverride,
+  EvaluatedArea,
+  MicroClimateOverride,
+  TransitOverride,
+  TransitSnapshot,
+  WeatherOverride,
+  WeatherSnapshot,
+} from '../../api/types'
 import { fmt1, signed } from '../../lib/format'
 import SourceTag from '../../components/ui/SourceTag'
 
@@ -25,6 +34,11 @@ export default function ScenarioControls({
   onAreaOverride,
   weatherOverrides,
   onWeather,
+  transitOverrides,
+  onTransit,
+  baselineTransit,
+  microClimateOverrides,
+  onMicroClimate,
   baselineWeather,
   simWindChill,
   onReset,
@@ -39,6 +53,11 @@ export default function ScenarioControls({
   onAreaOverride: (id: string, o: AreaOverride) => void
   weatherOverrides: WeatherOverride
   onWeather: (w: WeatherOverride) => void
+  transitOverrides: TransitOverride
+  onTransit: (t: TransitOverride) => void
+  baselineTransit: TransitSnapshot | null
+  microClimateOverrides: MicroClimateOverride
+  onMicroClimate: (m: MicroClimateOverride) => void
   baselineWeather: WeatherSnapshot | null
   simWindChill: number | null
   onReset: () => void
@@ -48,8 +67,12 @@ export default function ScenarioControls({
   focused: string | null
   onFocus: (id: string) => void
 }) {
+  const [showExtended, setShowExtended] = useState(true)
   const temp = weatherOverrides.temperatureC ?? baselineWeather?.temperatureC ?? -8
   const wind = weatherOverrides.windSpeedMs ?? baselineWeather?.windSpeedMs ?? 4
+  const buses = transitOverrides.busesPer15Min ?? baselineTransit?.busesPer15Min ?? 4
+  const trams = transitOverrides.tramsPer15Min ?? baselineTransit?.tramsPer15Min ?? 2
+  const windSpread = microClimateOverrides.exposedWindDeltaMs ?? 0
 
   return (
     <div className="space-y-3">
@@ -125,6 +148,47 @@ export default function ScenarioControls({
           </div>
           <span className="shrink-0 whitespace-nowrap font-display text-[15px] font-semibold tnum">{fmt1(simWindChill)} °C</span>
         </div>
+      </div>
+
+      <div className="rounded-lg border border-line bg-white p-2.5">
+        <button
+          type="button"
+          onClick={() => setShowExtended((v) => !v)}
+          className="flex w-full items-center gap-1.5 text-left text-[12px] font-semibold text-ink"
+          aria-expanded={showExtended}
+        >
+          <Bus size={13} className="text-sim" />
+          <span className="flex-1">Transit & micro-climate</span>
+          <ChevronDown size={13} className={`text-muted transition-transform ${showExtended ? 'rotate-180' : ''}`} />
+        </button>
+        {showExtended && (
+          <div className="mt-2.5 space-y-2.5 border-t border-line pt-2.5">
+            <div>
+              <div className="flex items-center gap-1.5">
+                <Bus size={12} className="text-sim" />
+                <span className="flex-1 text-[11.5px] font-medium text-ink-2">Keskustori buses</span>
+                <span className="text-[12px] font-semibold tnum text-sim-ink">{buses} /15m</span>
+              </div>
+              <Range label="Buses per 15 min" min={0} max={18} step={1} value={buses} onChange={(v) => onTransit({ ...transitOverrides, busesPer15Min: v })} />
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <TramFront size={12} className="text-sim" />
+                <span className="flex-1 text-[11.5px] font-medium text-ink-2">Ratikka trams</span>
+                <span className="text-[12px] font-semibold tnum text-sim-ink">{trams} /15m</span>
+              </div>
+              <Range label="Trams per 15 min" min={0} max={8} step={1} value={trams} onChange={(v) => onTransit({ ...transitOverrides, tramsPer15Min: v })} />
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <Compass size={12} className="text-sim" />
+                <span className="flex-1 text-[11.5px] font-medium text-ink-2">Cross-square wind spread</span>
+                <span className="text-[12px] font-semibold tnum text-sim-ink">{fmt1(windSpread)} m/s</span>
+              </div>
+              <Range label="Cross-square wind spread" min={0} max={6} step={0.5} value={windSpread} onChange={(v) => onMicroClimate({ exposedWindDeltaMs: v })} />
+            </div>
+          </div>
+        )}
       </div>
 
       <button

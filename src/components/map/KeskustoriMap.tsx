@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Bot, CloudSnow, Wind, WifiOff } from 'lucide-react'
-import type { EvaluatedArea, OperationalAlert, WeatherSnapshot } from '../../api/types'
+import { Bot, Bus, CloudSnow, Wind, WifiOff } from 'lucide-react'
+import type { EvaluatedArea, OperationalAlert, TransitSnapshot, WeatherSnapshot } from '../../api/types'
 import { fmt, fmt1, pct } from '../../lib/format'
 import { ENTRANCES, ROBOT, SLOTS, SQUARE_PATH, STALLS, VIEWBOX, toPct, type SlotGeometry } from './mapLayout'
 
@@ -10,6 +10,7 @@ interface Props {
   areas: EvaluatedArea[]
   alerts?: OperationalAlert[]
   weather?: WeatherSnapshot | null
+  transit?: TransitSnapshot | null
   focusedAreaId?: string | null
   onFocusArea?: (id: string | null) => void
   mode?: 'real' | 'simulated'
@@ -43,6 +44,7 @@ export default function KeskustoriMap({
   areas,
   alerts = [],
   weather,
+  transit,
   focusedAreaId,
   onFocusArea,
   mode = 'real',
@@ -413,6 +415,17 @@ export default function KeskustoriMap({
       {robot && (
         <div className="absolute z-10 flex items-center gap-1.5 rounded-lg bg-sim px-2 py-1 text-[11px] font-semibold text-white shadow-card" style={{ ...toPct(1345, 566) }}>
           <Bot size={13} /> Puhdas-01 · {robot.decision}
+        </div>
+      )}
+
+      {/* Transit wave pill above Keskustori tram & bus stop */}
+      {transit?.surgeDetected && (
+        <div
+          className="absolute z-10 flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#ecd6a8] bg-warn-soft/95 px-2 py-1 text-[10.5px] font-semibold text-warn-ink shadow-card"
+          style={{ ...toPct(835, 1212), transform: 'translate(-50%, -100%)' }}
+        >
+          <Bus size={12} />
+          Transit wave · ~{transit.estimatedWaveEtaMin ?? 10} min
         </div>
       )}
 

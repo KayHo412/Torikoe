@@ -3,7 +3,7 @@ import { RealityTwinCsvDataSource } from './data-sources/reality-twin-csv.js';
 import { SimulatedPedestrianDataSource } from './data-sources/simulator.js';
 import type { PedestrianDataSource, ReplaySlotSummary } from './data-sources/types.js';
 import { evaluateSnapshot, type AlertActionState } from './rules.js';
-import { runSandboxSimulation, SANDBOX_PRESETS, type SimulationRequest } from './sandbox.js';
+import { appendSandboxEntrances, runSandboxSimulation, SANDBOX_PRESETS, type SimulationRequest } from './sandbox.js';
 
 function createApi() {
   const app = express();
@@ -40,23 +40,35 @@ function createApi() {
     at?: string;
     index?: number;
     source?: string;
+    sandboxBaseline?: boolean;
   } {
     const at = typeof query.at === 'string' && query.at.trim() ? query.at.trim() : undefined;
     const rawIndex = typeof query.index === 'string' ? Number(query.index) : undefined;
     const index = rawIndex !== undefined && Number.isInteger(rawIndex) ? rawIndex : undefined;
     const source = typeof query.source === 'string' ? query.source.trim() : undefined;
-    return { at, index, source };
+    const sandboxBaseline = query.sandboxBaseline === '1' || query.sandboxBaseline === 'true';
+    return { at, index, source, sandboxBaseline };
   }
 
-  function buildDashboard(options?: { at?: string; index?: number; source?: string }) {
+  function buildDashboard(options?: { at?: string; index?: number; source?: string; sandboxBaseline?: boolean }) {
     const activeSource = selectSource(options?.source);
-    const readings = activeSource.getReadings({ at: options?.at, index: options?.index });
+    const rawReadings = activeSource.getReadings({ at: options?.at, index: options?.index });
+    const readings = options?.sandboxBaseline ? appendSandboxEntrances(rawReadings) : rawReadings;
     const weather = activeSource.getWeather ? activeSource.getWeather({ at: options?.at, index: options?.index }) : null;
+    const weatherStations = activeSource.getWeatherStations
+      ? activeSource.getWeatherStations({ at: options?.at, index: options?.index })
+      : [];
+    const transit = activeSource.getTransit ? activeSource.getTransit({ at: options?.at, index: options?.index }) : null;
     const availableTimestamps = activeSource.getAvailableTimestamps?.() ?? [];
     const currentTimestamp =
       readings.at(-1)?.timestamp ?? activeSource.getDefaultTimestamp?.() ?? 'latest';
 
-    const evaluated = evaluateSnapshot(readings, weather, (areaId) => stateFor(currentTimestamp, areaId));
+    const evaluated = evaluateSnapshot(
+      readings,
+      weather,
+      (areaId) => stateFor(currentTimestamp, areaId),
+      { transit, weatherStations },
+    );
     const currentIndex = availableTimestamps.indexOf(currentTimestamp);
 
     return {
@@ -70,6 +82,9 @@ function createApi() {
       alerts: evaluated.alerts,
       advisories: evaluated.advisories,
       weather: evaluated.weather,
+      weatherStations: evaluated.weatherStations,
+      transit: evaluated.transit,
+      accessibility: evaluated.accessibility,
       replay: {
         currentTimestamp,
         currentIndex: currentIndex >= 0 ? currentIndex : 0,
@@ -241,9 +256,16 @@ function createApi() {
     const activeSource = selectSource();
     const baseReadings = activeSource.getReadings({ at: requestedAt });
     const baseWeather = activeSource.getWeather ? activeSource.getWeather({ at: requestedAt }) : null;
+    const baseWeatherStations = activeSource.getWeatherStations
+      ? activeSource.getWeatherStations({ at: requestedAt })
+      : [];
+    const baseTransit = activeSource.getTransit ? activeSource.getTransit({ at: requestedAt }) : null;
     const resolvedTimestamp = baseReadings.at(-1)?.timestamp ?? requestedAt;
 
-    const result = runSandboxSimulation(baseReadings, baseWeather, body, resolvedTimestamp);
+    const result = runSandboxSimulation(baseReadings, baseWeather, body, resolvedTimestamp, {
+      transit: baseTransit,
+      weatherStations: baseWeatherStations,
+    });
     response.json({
       ...result,
       generatedAt: new Date().toISOString(),

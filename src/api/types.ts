@@ -25,6 +25,7 @@ export interface EvaluatedArea {
   rising: boolean
   offline: boolean
   sampleCount: number
+  simulatedBaseline?: boolean
   projection: {
     in15Min: number
     in30Min: number
@@ -51,12 +52,54 @@ export interface OperationalAlert {
 
 export interface OperationalAdvisory {
   id: string
-  category: 'weather-cold' | 'weather-wind' | 'weather-freeze-thaw' | 'combined-weather-surge' | 'sensor-health'
+  category:
+    | 'weather-cold'
+    | 'weather-wind'
+    | 'weather-freeze-thaw'
+    | 'combined-weather-surge'
+    | 'transit-arrival-wave'
+    | 'micro-climate-wind'
+    | 'sensor-health'
   severity: Severity
   title: string
   reason: string
   recommendation: string
   areaId?: string
+}
+
+export interface WeatherStationReading {
+  stationId: string
+  stationName: string
+  zone: string
+  temperatureC: number | null
+  windSpeedMs: number | null
+  windChillC: number | null
+  source: 'reality-twin-csv' | 'sandbox-override'
+}
+
+export interface TransitSnapshot {
+  timestamp: string
+  busesPer15Min: number | null
+  previousBusesPer15Min: number | null
+  tramsPer15Min: number | null
+  previousTramsPer15Min: number | null
+  carsPer15Min: number | null
+  publicTransitTotal: number | null
+  surgeDetected: boolean
+  estimatedWaveEtaMin: number | null
+  source: 'reality-twin-csv' | 'sandbox-override' | 'unavailable'
+}
+
+export interface AccessibilityComfortSummary {
+  strollerPassability: 'smooth' | 'caution' | 'difficult'
+  queueComfort: 'comfortable' | 'chilly' | 'harsh'
+  recommendedEntrance: {
+    areaId: string
+    areaName: string
+    reason: string
+  } | null
+  factors: string[]
+  staffNoticeDraft: string
 }
 
 export interface WeatherSnapshot {
@@ -90,6 +133,9 @@ export interface DashboardResponse {
   alerts: OperationalAlert[]
   advisories: OperationalAdvisory[]
   weather: WeatherSnapshot | null
+  weatherStations?: WeatherStationReading[]
+  transit?: TransitSnapshot | null
+  accessibility?: AccessibilityComfortSummary | null
   replay: ReplayInfo
   generatedAt: string
 }
@@ -125,6 +171,15 @@ export interface WeatherOverride {
   windSpeedMs?: number
 }
 
+export interface TransitOverride {
+  busesPer15Min?: number
+  tramsPer15Min?: number
+}
+
+export interface MicroClimateOverride {
+  exposedWindDeltaMs?: number
+}
+
 // Assumed shape — not fully specified in the contract.
 export interface SandboxPreset {
   id: string
@@ -133,6 +188,8 @@ export interface SandboxPreset {
   baseTimestamp?: string
   areaOverrides?: Record<string, AreaOverride>
   weatherOverrides?: WeatherOverride
+  transitOverrides?: TransitOverride
+  microClimateOverrides?: MicroClimateOverride
   icon?: string
 }
 
@@ -141,6 +198,8 @@ export interface SimulateRequest {
   presetId?: string
   areaOverrides?: Record<string, AreaOverride>
   weatherOverrides?: WeatherOverride
+  transitOverrides?: TransitOverride
+  microClimateOverrides?: MicroClimateOverride
 }
 
 export interface BaselineComparison {

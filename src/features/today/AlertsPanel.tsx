@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowRight, Check, CheckCheck, ChevronDown, CloudSnow, RotateCcw, ShieldCheck, Signal, Snowflake, Wind, Zap } from 'lucide-react'
+import { ArrowRight, Bus, Check, CheckCheck, ChevronDown, CloudSnow, Compass, RotateCcw, ShieldCheck, Signal, Snowflake, Wind, Zap } from 'lucide-react'
 import type { AlertAction, OperationalAdvisory, OperationalAlert } from '../../api/types'
 import { SEVERITY_RANK, fmt, pct } from '../../lib/format'
 import SeverityBadge, { SEVERITY_STYLE } from '../../components/ui/SeverityBadge'
@@ -82,6 +82,8 @@ const ADVISORY_ICON = {
   'weather-wind': Wind,
   'weather-freeze-thaw': Snowflake,
   'combined-weather-surge': Zap,
+  'transit-arrival-wave': Bus,
+  'micro-climate-wind': Compass,
   'sensor-health': Signal,
 }
 
@@ -158,7 +160,7 @@ export default function AlertsPanel({
       </div>
 
       <div>
-        <h3 className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-faint">Advisories · weather & sensor health</h3>
+        <h3 className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-faint">Advisories · weather, transit & sensor health</h3>
         <div className="space-y-1.5">
           {advisories.map((a) => (
             <AdvisoryItem key={a.id} a={a} />

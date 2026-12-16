@@ -89,8 +89,11 @@ export const api = {
   series: () => call<SeriesResponse>('/series', () => mockApi.series()),
   dashboard: (index: number) => call<DashboardResponse>(`/dashboard?index=${index}`, () => mockApi.dashboard(index)),
   dashboardDefault: () => call<DashboardResponse>('/dashboard', () => mockApi.dashboardDefault()),
-  dashboardAt: (at: string) =>
-    call<DashboardResponse>(`/dashboard?at=${encodeURIComponent(at)}`, () => mockApi.dashboardAt(at)),
+  dashboardAt: (at: string, opts?: { sandboxBaseline?: boolean }) =>
+    call<DashboardResponse>(
+      `/dashboard?at=${encodeURIComponent(at)}${opts?.sandboxBaseline ? '&sandboxBaseline=1' : ''}`,
+      () => mockApi.dashboardAt(at),
+    ),
   alertAction: (areaId: string, action: AlertAction, at: string) =>
     call<unknown>(
       `/alerts/${encodeURIComponent(areaId)}/${action}?at=${encodeURIComponent(at)}`,
