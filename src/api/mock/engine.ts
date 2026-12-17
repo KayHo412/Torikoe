@@ -109,7 +109,7 @@ export function evaluate(index: number, opts: EvalOptions = {}): DashboardRespon
   for (const a of areas) {
     const state = opts.alertState?.get(`${at}|${a.id}`) ?? { acknowledged: false, resolved: false }
     if (a.rising) {
-      const high = a.changePercent >= 50 || a.latestCount > 1.4 * (p90.get(a.id) ?? 1)
+      const high = a.changePercent >= 75 || a.latestCount > 1.4 * (p90.get(a.id) ?? 1)
       alerts.push({
         id: `${a.id}@${at}`,
         areaId: a.id,

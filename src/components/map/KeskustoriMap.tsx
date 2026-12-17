@@ -81,11 +81,32 @@ function level(a: EvaluatedArea, ref?: number) {
   return Math.max(0, Math.min(1, a.latestCount / Math.max(r, 1)))
 }
 
-function flowColor(l: number) {
-  if (l < 0.45) return '#86b69d'
-  if (l < 0.7) return '#2d7558'
-  if (l < 0.88) return '#c98a1b'
-  return '#b23a32'
+function isHarshWeather(weather?: WeatherSnapshot | null) {
+  if (!weather || weather.source === 'unavailable') return false
+  const chill = weather.windChillC ?? weather.temperatureC
+  const wind = weather.windSpeedMs
+  return (chill !== null && chill <= -10) || (wind !== null && wind >= 8)
+}
+
+function activeAlertSeverity(
+  a: EvaluatedArea,
+  weather: WeatherSnapshot | null | undefined,
+): 'high' | 'medium' | null {
+  if (a.offline || !a.rising) return null
+  if (a.changePercent >= 75 || isHarshWeather(weather)) return 'high'
+  return 'medium'
+}
+
+function corridorColor(
+  a: EvaluatedArea,
+  weather: WeatherSnapshot | null | undefined,
+  l: number,
+) {
+  if (a.offline) return '#b8c4d0'
+  const sev = activeAlertSeverity(a, weather)
+  if (sev === 'high') return '#b33228'
+  if (sev === 'medium') return '#d4941a'
+  return l < 0.45 ? '#86b69d' : '#2d7558'
 }
 
 function isForward(geo: SlotGeometry, dir?: string) {
@@ -439,7 +460,8 @@ export default function KeskustoriMap({
           const k = slotIndex[a.id] ?? 0
           const l = level(a, maxRef?.[a.id])
           const width = 14 + l * 16
-          const color = a.offline ? '#c9c4b8' : flowColor(l)
+          const sev = activeAlertSeverity(a, weather)
+          const color = corridorColor(a, weather, l)
           const base = baselineAreas?.find((b) => b.id === a.id)
           const fwd = geo.flowToCenter || isForward(geo, a.direction)
           const dimmed = Boolean(hover && hover !== a.id)
@@ -526,14 +548,42 @@ export default function KeskustoriMap({
               >
                 <title>{`${a.name} — click circle to ${isOpen ? 'hide' : 'show'} details`}</title>
                 <circle r="32" fill="transparent" />
-                {a.rising && !a.offline && (
-                  <circle r="26" fill="none" stroke={alertByArea[a.id]?.severity === 'high' ? '#b23a32' : '#c98a1b'} strokeWidth="5" className="animate-pulse-ring origin-center [transform-box:fill-box]" />
+                {sev && (
+                  <circle
+                    r="26"
+                    fill="none"
+                    stroke={sev === 'high' ? '#b33228' : '#d4941a'}
+                    strokeWidth="5"
+                    className="animate-pulse-ring origin-center [transform-box:fill-box]"
+                  />
                 )}
-                <circle r="16" fill="#fff" stroke={a.offline ? '#b23a32' : a.sampleCount < 15 ? '#c98a1b' : '#1f5a43'} strokeWidth="4" />
+                <circle
+                  r="16"
+                  fill="#fff"
+                  stroke={
+                    a.offline
+                      ? '#b33228'
+                      : sev === 'high'
+                        ? '#b33228'
+                        : sev === 'medium' || a.sampleCount < 15
+                          ? '#d4941a'
+                          : '#1c5c47'
+                  }
+                  strokeWidth="4"
+                />
                 {a.offline ? (
-                  <path d="M-7 -7 L7 7" stroke="#b23a32" strokeWidth="4" strokeLinecap="round" />
+                  <path d="M-7 -7 L7 7" stroke="#b33228" strokeWidth="4" strokeLinecap="round" />
                 ) : (
-                  <circle r="6.5" fill={a.sampleCount < 15 ? '#c98a1b' : '#2d7558'} />
+                  <circle
+                    r="6.5"
+                    fill={
+                      sev === 'high'
+                        ? '#b33228'
+                        : sev === 'medium' || a.sampleCount < 15
+                          ? '#d4941a'
+                          : '#2d7558'
+                    }
+                  />
                 )}
                 {(active === a.id || isOpen) && (
                   <circle
@@ -625,7 +675,7 @@ export default function KeskustoriMap({
         const p = toPct(geo.label[0] + geo.stack[2] * k, geo.label[1] + geo.stack[3] * k)
         const al = alertByArea[a.id]
         const tx = geo.labelAlign === 'right' ? '-100%' : geo.labelAlign === 'left' ? '0' : '-50%'
-        const high = al?.severity === 'high'
+        const high = activeAlertSeverity(a, weather) === 'high'
         const conditions = deriveEntranceConditions(a, weather, al)
         return (
           <div
@@ -643,7 +693,10 @@ export default function KeskustoriMap({
           >
             <div className="flex items-center justify-between gap-1.5">
               <div className="flex min-w-0 items-center gap-1.5">
-                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: a.offline ? '#b8c4d0' : flowColor(level(a, maxRef?.[a.id])) }} />
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ background: corridorColor(a, weather, level(a, maxRef?.[a.id])) }}
+                />
                 <span className="truncate text-[11px] font-semibold leading-none text-ink">{a.name}</span>
               </div>
               {isPinned ? (
@@ -724,7 +777,7 @@ export default function KeskustoriMap({
       <div className="grid grid-cols-2 divide-x divide-y divide-line border-t border-line bg-surface sm:hidden">
         {corridors.map((a) => {
           const al = alertByArea[a.id]
-          const high = al?.severity === 'high'
+          const high = activeAlertSeverity(a, weather) === 'high'
           const conditions = deriveEntranceConditions(a, weather, al)
           return (
             <button
@@ -734,7 +787,10 @@ export default function KeskustoriMap({
               className={`px-3 py-2.5 text-left ${active === a.id ? 'bg-canvas/70' : ''}`}
             >
               <div className="flex items-center gap-1.5">
-                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: a.offline ? '#b8c4d0' : flowColor(level(a, maxRef?.[a.id])) }} />
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ background: corridorColor(a, weather, level(a, maxRef?.[a.id])) }}
+                />
                 <span className="truncate text-[11.5px] font-medium text-ink-2">{a.name.replace(' Entrance', '')}</span>
                 {a.rising && (
                   <span className={`ml-auto rounded-[4px] px-1.5 py-0.5 text-[9.5px] font-semibold leading-none text-white ${high ? 'bg-danger' : 'bg-warn'}`}>
@@ -778,16 +834,13 @@ export function MapLegend({ sim = false, showRobot = true }: { sim?: boolean; sh
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] font-medium text-muted">
       <span className="flex items-center gap-1.5">
-        <span className="flex h-2 overflow-hidden rounded-[2px]">
-          <span className="w-3 bg-[#86b69d]" />
-          <span className="w-3 bg-[#2d7558]" />
-          <span className="w-3 bg-warn" />
-          <span className="w-3 bg-danger" />
-        </span>
-        Flow level
+        <span className="h-2 w-4 rounded-[2px] bg-[#2d7558]" /> Calm
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-full border-2 border-warn" /> Rising
+        <span className="h-2 w-4 rounded-[2px] bg-[#d4941a]" /> Medium alert
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span className="h-2 w-4 rounded-[2px] bg-[#b33228]" /> High alert
       </span>
       <span className="flex items-center gap-1.5">
         <span className="h-2.5 w-2.5 rounded-full border-2 border-danger" /> Offline

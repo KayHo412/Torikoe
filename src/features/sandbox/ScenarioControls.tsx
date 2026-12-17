@@ -39,6 +39,7 @@ export default function ScenarioControls({
 }) {
   const temp = weatherOverrides.temperatureC ?? -4
   const wind = weatherOverrides.windSpeedMs ?? 2
+  const harshWeather = temp <= -10 || wind >= 8
 
   return (
     <div className="divide-y divide-line">
@@ -54,7 +55,8 @@ export default function ScenarioControls({
             const o = areaOverrides[c.id] ?? {}
             const isOffline = Boolean(o.forceOffline)
             const count = isOffline ? 0 : (o.targetCount ?? c.latestCount ?? 80)
-            const high = !isOffline && count >= 100
+            const isHigh = !isOffline && (count >= 140 || (count >= 100 && harshWeather))
+            const isMedium = !isOffline && !isHigh && count >= 100
             return (
               <div
                 key={c.id}
@@ -66,7 +68,11 @@ export default function ScenarioControls({
                     {c.name.replace(' Entrance', '')}
                   </span>
                   <div className="flex shrink-0 items-center gap-2.5">
-                    <span className={`w-7 text-right text-[12.5px] font-semibold leading-none tnum ${high ? 'text-warn-ink' : 'text-ink'}`}>
+                    <span
+                      className={`w-7 text-right text-[12.5px] font-semibold leading-none tnum ${
+                        isHigh ? 'text-danger' : isMedium ? 'text-warn-ink' : 'text-ink'
+                      }`}
+                    >
                       {isOffline ? '—' : count}
                     </span>
                     <label className="flex cursor-pointer items-center gap-1 text-[11px] leading-none text-muted">

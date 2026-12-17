@@ -420,7 +420,7 @@ export function evaluateSnapshot(
         id: alertId,
         areaId,
         areaName: area.name,
-        severity: harshWeather || changePercent >= 45 ? 'high' : 'medium',
+        severity: harshWeather || changePercent >= 75 ? 'high' : 'medium',
         title: `Pedestrian activity rising in ${area.name}`,
         recommendation: buildStewardRecommendation(area, weather),
         latestCount: latest,
