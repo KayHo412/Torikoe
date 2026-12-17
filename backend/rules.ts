@@ -322,11 +322,11 @@ export function evaluateAccessibilityComfort(
     );
   }
   if (freezeThaw) {
-    noticeParts.push(`Watch for slippery slush patches (${temp}°C) — gritting teams notified.`);
-    noticePartsFi.push(`Varo liukkaita loska- ja jääkohtia (${temp} °C) — hiekoitustiimi on kutsuttu paikalle.`);
+    noticeParts.push(`Watch for slippery slush patches (${temp}°C), gritting teams notified.`);
+    noticePartsFi.push(`Varo liukkaita loska- ja jääkohtia (${temp} °C), hiekoitustiimi on kutsuttu paikalle.`);
   } else if (queueComfort === 'harsh') {
-    noticeParts.push(`Cold wind chill (${chill}°C) — sheltered warm-up areas are open by Glögi Restaurant & Donut Café.`);
-    noticePartsFi.push(`Kova pakkasviima (tuntuu ${chill} °C) — suojaisia lämmittelypaikkoja löytyy Glögiravintolan ja Munkkikahvilan yhteydestä.`);
+    noticeParts.push(`Cold wind chill (${chill}°C), sheltered warm-up areas are open by Glögi Restaurant & Donut Café.`);
+    noticePartsFi.push(`Kova pakkasviima (tuntuu ${chill} °C), suojaisia lämmittelypaikkoja löytyy Glögiravintolan ja Munkkikahvilan yhteydestä.`);
   }
   if (noticeParts.length === 0) {
     noticeParts.push('All monitored Joulutori entrances are flowing smoothly right now.');

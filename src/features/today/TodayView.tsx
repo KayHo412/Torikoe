@@ -15,7 +15,13 @@ export default function TodayView({ reloadKey = 0 }: { reloadKey?: number }) {
   const [hover, setHover] = useState<string | null>(null)
   const [openBoxes, setOpenBoxes] = useState<string[]>([])
 
-  if (error && !current) return <div className="border-b border-danger/30 bg-danger-soft p-5 text-[13px] text-danger">{error}</div>
+  if (error && !current) {
+    return (
+      <div className="rounded-[10px] border border-danger/30 bg-danger-soft p-5 text-[13px] text-danger">
+        {error}
+      </div>
+    )
+  }
   if (!timeline || index === null || !current) return <Skeleton />
 
   const maxRef: Record<string, number> = {}
@@ -39,7 +45,7 @@ export default function TodayView({ reloadKey = 0 }: { reloadKey?: number }) {
     setOpenBoxes((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))
 
   return (
-    <div className="bg-surface">
+    <div className="space-y-3.5">
       <ReplayStrip
         timeline={timeline}
         index={index}
@@ -48,30 +54,35 @@ export default function TodayView({ reloadKey = 0 }: { reloadKey?: number }) {
         loading={loading}
         dateLabel={date}
       />
+
       <KpiRow data={current} previousTotal={prevTotal} />
 
-      <div className="grid grid-cols-1 divide-y divide-line border-b border-line lg:grid-cols-[minmax(0,1fr)_360px] lg:divide-x lg:divide-y-0">
-        <section className="flex flex-col">
-          <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2 sm:px-5">
-            <div className="flex items-center gap-2.5">
-              <h1 className="font-display text-[13px] font-semibold leading-none text-ink">Keskustori</h1>
-              <span className="hidden text-[11px] leading-none text-faint sm:inline">Hover a lane to preview · click circle to pin</span>
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[minmax(0,1fr)_372px]">
+        <section className="flex flex-col overflow-hidden rounded-[10px] border border-line bg-surface">
+          <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5 sm:px-5">
+            <div className="flex items-baseline gap-2.5">
+              <h1 className="font-display text-[16px] font-semibold leading-none tracking-[-0.01em] text-ink">
+                Keskustori
+              </h1>
+              <span className="hidden text-[12px] leading-none text-muted sm:inline">
+                Hover an entrance to preview, or click its circle to pin
+              </span>
             </div>
             <button
               type="button"
               onClick={() => setOpenBoxes(allBoxesOpen ? [] : corridorIds)}
               aria-pressed={allBoxesOpen}
-              className={`hidden h-7 items-center gap-1.5 border px-2.5 font-mono text-[10.5px] font-medium leading-none transition-colors active:translate-y-px sm:inline-flex ${
+              className={`hidden h-7 items-center gap-1.5 rounded-[6px] border px-2.5 text-[12px] font-medium leading-none transition-colors sm:inline-flex ${
                 visibleBoxes.length > 0
-                  ? 'border-forest-600/40 bg-forest-50 text-forest-700'
-                  : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink'
+                  ? 'border-forest-600/35 bg-forest-50 text-forest-700'
+                  : 'border-line bg-surface text-ink-2 hover:border-line-strong hover:bg-canvas'
               }`}
             >
-              <Layers size={11} />
-              {allBoxesOpen ? 'Hide all' : `Boxes: ${visibleBoxes.length}/${corridorIds.length}`}
+              <Layers size={12} />
+              {allBoxesOpen ? 'Hide labels' : `Show labels (${visibleBoxes.length}/${corridorIds.length})`}
             </button>
           </div>
-          <div className="bg-[#f9f8f4]">
+          <div className="bg-[#f6f8fb]">
             <KeskustoriMap
               areas={current.areas}
               alerts={current.alerts}
@@ -83,18 +94,20 @@ export default function TodayView({ reloadKey = 0 }: { reloadKey?: number }) {
               maxRef={Object.keys(maxRef).length ? maxRef : undefined}
             />
           </div>
-          <div className="border-t border-line px-4 py-2 sm:px-5">
+          <div className="border-t border-line bg-surface px-4 py-2.5 sm:px-5">
             <MapLegend />
           </div>
         </section>
 
-        <section className="flex min-h-0 flex-col lg:max-h-[680px]">
+        <section className="flex min-h-0 flex-col overflow-hidden rounded-[10px] border border-line bg-surface lg:max-h-[680px]">
           <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
             <div className="flex items-center gap-2">
-              <Bell size={13} strokeWidth={1.75} className="text-muted" />
-              <h2 className="font-display text-[13px] font-semibold">Staff attention</h2>
+              <Bell size={14} strokeWidth={1.8} className="text-muted" />
+              <h2 className="font-display text-[15px] font-semibold tracking-[-0.01em] text-ink">Staff attention</h2>
             </div>
-            <span className="font-mono text-[11px] font-semibold tnum text-muted">{openCount} open</span>
+            <span className="rounded-full bg-canvas px-2 py-0.5 text-[11.5px] font-semibold tnum text-ink-2">
+              {openCount} open
+            </span>
           </div>
           <div className="scroll-thin flex-1 overflow-y-auto">
             <AlertsPanel
@@ -110,15 +123,15 @@ export default function TodayView({ reloadKey = 0 }: { reloadKey?: number }) {
       </div>
 
       {current.accessibility && (
-        <div className="border-b border-line">
+        <div className="overflow-hidden rounded-[10px] border border-line bg-surface">
           <AccessibilityComfortCard summary={current.accessibility} weather={current.weather} />
         </div>
       )}
 
       <ActivityChart timeline={timeline} series={series} cache={cache} version={version} current={current} onSelect={setIndex} />
 
-      <footer className="border-t border-line bg-canvas/50 px-4 py-2 text-[11px] text-faint sm:px-5">
-        Sensor counts per entrance per 15 min (not unique visitors). {current.rule}
+      <footer className="px-1 py-1 text-[11.5px] text-muted">
+        Sensor counts per entrance per 15 minutes (not unique visitors). {current.rule}
       </footer>
     </div>
   )
@@ -126,9 +139,9 @@ export default function TodayView({ reloadKey = 0 }: { reloadKey?: number }) {
 
 function Skeleton() {
   return (
-    <div className="divide-y divide-line bg-surface">
-      {[48, 68, 480].map((h, i) => (
-        <div key={i} className="animate-shimmer bg-canvas/40" style={{ height: h }} />
+    <div className="space-y-3.5">
+      {[52, 72, 480].map((h, i) => (
+        <div key={i} className="animate-shimmer rounded-[10px] border border-line bg-surface" style={{ height: h }} />
       ))}
     </div>
   )

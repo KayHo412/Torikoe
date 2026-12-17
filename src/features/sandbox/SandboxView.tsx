@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { Bell, Bot, ChevronDown, Crosshair, Eye, EyeOff, Layers, ShieldCheck, SlidersHorizontal, TrendingUp, X } from 'lucide-react'
+import { Bell, Bot, ChevronDown, Crosshair, Eye, EyeOff, Layers, ShieldCheck, SlidersHorizontal, X } from 'lucide-react'
 import { api } from '../../api/client'
 import type { AreaOverride, SandboxPreset, SimulateResponse, WeatherOverride } from '../../api/types'
 import { SEVERITY_RANK, isCorridor } from '../../lib/format'
@@ -33,7 +33,6 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
   const [focused, setFocused] = useState<string | null>(null)
   const [openBoxes, setOpenBoxes] = useState<string[]>([])
   const [showRobot, setShowRobot] = useState(true)
-  const [showTrend, setShowTrend] = useState(false)
   const [pinMode, setPinMode] = useState(false)
   const [robotTarget, setRobotTarget] = useState<RobotTarget>(DEFAULT_ROBOT_TARGET)
   const [controlsOpenMobile, setControlsOpenMobile] = useState(false)
@@ -80,9 +79,9 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
 
   if (!sim || !plan) {
     return (
-      <div className="divide-y divide-line bg-surface">
-        {[48, 520].map((h, i) => (
-          <div key={i} className="animate-shimmer bg-canvas/40" style={{ height: h }} />
+      <div className="space-y-3.5">
+        {[56, 520].map((h, i) => (
+          <div key={i} className="animate-shimmer rounded-[10px] border border-line bg-surface" style={{ height: h }} />
         ))}
       </div>
     )
@@ -97,13 +96,13 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
     setOpenBoxes((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))
 
   return (
-    <div className="bg-surface">
+    <div className="space-y-3.5">
       <ScenarioPicker presets={presets} selected={presetId} modified={modified} onSelect={(p) => applyPreset(p)} />
 
-      {/* 3-column operational console starting at xl (1280px): Controls | Map | Live Response */}
-      <div className="grid grid-cols-1 divide-y divide-line border-b border-line xl:grid-cols-[248px_minmax(0,1fr)_316px] xl:divide-x xl:divide-y-0">
-        {/* Column 1: Pure Simulation Controls */}
-        <section className="bg-surface">
+      {/* 3-column operational console starting at xl (1280px): Controls | Map | Alerts & solutions */}
+      <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-[256px_minmax(0,1fr)_328px]">
+        {/* Column 1: Scenario Controls */}
+        <section className="overflow-hidden rounded-[10px] border border-line bg-surface">
           <button
             type="button"
             onClick={() => setControlsOpenMobile((v) => !v)}
@@ -111,8 +110,8 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
             aria-expanded={controlsOpenMobile}
           >
             <span className="flex items-center gap-2">
-              <SlidersHorizontal size={13} strokeWidth={1.75} className="text-sim" />
-              <span className="font-display text-[13px] font-semibold">Scenario controls</span>
+              <SlidersHorizontal size={14} strokeWidth={1.8} className="text-sim" />
+              <span className="font-display text-[15px] font-semibold tracking-[-0.01em] text-ink">Scenario controls</span>
             </span>
             <ChevronDown size={14} className={`text-muted transition-transform xl:hidden ${controlsOpenMobile ? 'rotate-180' : ''}`} />
           </button>
@@ -141,8 +140,8 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
           </div>
         </section>
 
-        {/* Column 2: Pure Simulation Summary + Interactive Click-to-Pin Map */}
-        <div className="min-w-0 bg-surface">
+        {/* Column 2: Simulation Summary + Interactive Click-to-Pin Map */}
+        <div className="min-w-0 overflow-hidden rounded-[10px] border border-line bg-surface">
           <div className={`transition-opacity ${pending ? 'opacity-75' : ''}`}>
             <ComparisonStrip
               total={sim.latestTotal}
@@ -154,8 +153,8 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
             />
           </div>
           <section className="flex flex-col">
-            <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2">
-              <h1 className="mr-1 font-display text-[13px] font-semibold leading-none">Keskustori</h1>
+            <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
+              <h1 className="mr-1 font-display text-[16px] font-semibold leading-none tracking-[-0.01em] text-ink">Keskustori</h1>
               <button
                 type="button"
                 onClick={() => {
@@ -163,14 +162,18 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
                   setPinMode((v) => !v)
                 }}
                 aria-pressed={pinMode}
-                className={`inline-flex h-7 items-center gap-1.5 border px-2.5 font-mono text-[10.5px] font-semibold leading-none transition-colors active:translate-y-px ${
+                aria-label="Set robot destination"
+                title="Set robot destination"
+                className={`inline-flex h-7 w-7 items-center justify-center gap-1.5 rounded-[6px] border text-[12px] font-semibold leading-none transition-colors sm:w-auto sm:px-2.5 ${
                   pinMode
                     ? 'border-sim bg-sim text-white'
                     : 'border-line-strong bg-surface text-ink-2 hover:border-sim hover:text-sim-ink'
                 }`}
               >
-                <Crosshair size={11} />
-                {pinMode ? 'Click map to pin…' : 'Pin robot target'}
+                <Crosshair size={13} />
+                <span className="hidden sm:inline">
+                  {pinMode ? 'Click map to set destination…' : 'Set robot destination'}
+                </span>
               </button>
               {robotTarget.isCustom && (
                 <button
@@ -179,10 +182,11 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
                     setRobotTarget(DEFAULT_ROBOT_TARGET)
                     setPinMode(false)
                   }}
-                  title="Reset target to default"
-                  className="inline-flex h-7 items-center gap-1 border border-line bg-canvas px-2 font-mono text-[10px] leading-none text-muted hover:border-line-strong hover:text-ink"
+                  title="Reset destination to default"
+                  className="inline-flex h-7 max-w-[140px] items-center gap-1 rounded-[6px] border border-line bg-canvas px-2 text-[11.5px] font-medium leading-none text-muted hover:border-line-strong hover:text-ink sm:max-w-none"
                 >
-                  <X size={10} /> {robotTarget.label}
+                  <X size={11} className="shrink-0" />
+                  <span className="truncate">{robotTarget.label}</span>
                 </button>
               )}
               <div className="ml-auto flex items-center gap-1.5">
@@ -190,25 +194,14 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
                   type="button"
                   onClick={() => setOpenBoxes(allBoxesOpen ? [] : corridorIds)}
                   aria-pressed={allBoxesOpen}
-                  className={`hidden h-7 items-center gap-1.5 border px-2.5 font-mono text-[10.5px] font-medium leading-none transition-colors active:translate-y-px sm:inline-flex ${
+                  className={`hidden h-7 items-center gap-1.5 rounded-[6px] border px-2.5 text-[12px] font-medium leading-none transition-colors sm:inline-flex ${
                     visibleBoxes.length > 0
                       ? 'border-sim/40 bg-sim-soft text-sim-ink'
                       : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink'
                   }`}
                 >
-                  <Layers size={11} />
-                  {allBoxesOpen ? 'Hide all' : `Boxes: ${visibleBoxes.length}/${corridorIds.length}`}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowTrend((v) => !v)}
-                  aria-pressed={showTrend}
-                  className={`inline-flex h-7 items-center gap-1.5 border px-2.5 font-mono text-[10.5px] font-medium leading-none transition-colors active:translate-y-px ${
-                    showTrend ? 'border-sim/40 bg-sim-soft text-sim-ink' : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink'
-                  }`}
-                >
-                  <TrendingUp size={11} />
-                  Trend: {showTrend ? 'On' : 'Off'}
+                  <Layers size={12} />
+                  {allBoxesOpen ? 'Hide labels' : `Show labels (${visibleBoxes.length}/${corridorIds.length})`}
                 </button>
                 <button
                   type="button"
@@ -219,17 +212,21 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
                     })
                   }}
                   aria-pressed={showRobot}
-                  className={`inline-flex h-7 items-center gap-1.5 border px-2.5 font-mono text-[10.5px] font-medium leading-none transition-colors active:translate-y-px ${
+                  aria-label="Toggle robot route"
+                  title="Robot"
+                  className={`inline-flex h-7 w-7 items-center justify-center gap-1.5 rounded-[6px] border text-[12px] font-medium leading-none transition-colors sm:w-auto sm:px-2.5 ${
                     showRobot ? 'border-sim/40 bg-sim-soft text-sim-ink' : 'border-line bg-surface text-muted hover:border-line-strong hover:text-ink'
                   }`}
                 >
-                  <Bot size={11} />
-                  {showRobot ? <Eye size={10} /> : <EyeOff size={10} />}
-                  Robot: {showRobot ? 'On' : 'Off'}
+                  <Bot size={13} />
+                  <span className="hidden items-center gap-1 sm:inline-flex">
+                    {showRobot ? <Eye size={11} /> : <EyeOff size={11} />}
+                    Robot
+                  </span>
                 </button>
               </div>
             </div>
-            <div className="bg-[#f7f8fc]">
+            <div className="bg-[#f6f8fb]">
               <KeskustoriMap
                 areas={sim.areas}
                 alerts={sim.alerts}
@@ -258,20 +255,20 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
                 maxRef={Object.fromEntries(sim.areas.map((a) => [a.id, 220]))}
               />
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface px-4 py-2.5">
               <MapLegend sim showRobot={showRobot} />
             </div>
           </section>
         </div>
 
         {/* Column 3: Live Alerts & Steward Solutions */}
-        <section className="flex min-h-0 flex-col bg-surface xl:max-h-[680px]">
+        <section className="flex min-h-0 flex-col overflow-hidden rounded-[10px] border border-line bg-surface xl:max-h-[680px]">
           <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
             <div className="flex items-center gap-2">
-              <Bell size={13} strokeWidth={1.75} className="text-sim" />
-              <h2 className="font-display text-[13px] font-semibold">Alerts & solutions</h2>
+              <Bell size={14} strokeWidth={1.8} className="text-sim" />
+              <h2 className="font-display text-[15px] font-semibold tracking-[-0.01em] text-ink">Alerts and solutions</h2>
             </div>
-            <span className="font-mono text-[11px] font-semibold tnum text-muted">
+            <span className="rounded-full bg-canvas px-2 py-0.5 text-[11.5px] font-semibold tnum text-ink-2">
               {alerts.length} alert{alerts.length === 1 ? '' : 's'}
             </span>
           </div>
@@ -283,39 +280,41 @@ export default function SandboxView({ reloadKey = 0 }: { reloadKey?: number }) {
                 ))}
               </AnimatePresence>
               {alerts.length === 0 && (
-                <div className="flex items-center gap-2.5 border-b border-line bg-forest-50/40 px-4 py-3 text-[12px] text-ink-2">
-                  <ShieldCheck size={15} className="shrink-0 text-forest-600" />
-                  <span>All entrances calm. Raise any slider above 100 to trigger an alert.</span>
+                <div className="flex items-center gap-2.5 border-b border-line bg-forest-50/50 px-4 py-3.5 text-[12.5px] text-ink-2">
+                  <ShieldCheck size={16} className="shrink-0 text-forest-600" />
+                  <span>All entrances are calm. Move any entrance slider to 100 or higher to trigger an alert.</span>
                 </div>
               )}
             </div>
             <div>
-              <div className="border-b border-line bg-canvas/60 px-4 py-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-faint">
-                Weather & sensor advisories ({sim.advisories.length})
+              <div className="border-b border-line bg-canvas/70 px-4 py-2 text-[12px] font-semibold text-ink-2">
+                Weather and sensor notes ({sim.advisories.length})
               </div>
               <div>
                 {sim.advisories.map((a) => (
                   <AdvisoryItem key={a.id} a={a} />
                 ))}
-                {sim.advisories.length === 0 && <p className="px-4 py-3 text-[12px] text-muted">No weather or sensor advisories.</p>}
+                {sim.advisories.length === 0 && (
+                  <p className="px-4 py-3 text-[12.5px] text-muted">No weather or sensor warnings in this scenario.</p>
+                )}
               </div>
             </div>
           </div>
         </section>
       </div>
 
-      {/* Entry Advisor + Robot Preview side-by-side */}
-      <div className={`grid grid-cols-1 divide-y divide-line border-b border-line ${showRobot ? 'lg:grid-cols-2 lg:divide-x lg:divide-y-0' : ''}`}>
-        {sim.accessibility && <AccessibilityComfortCard summary={sim.accessibility} weather={sim.weather} simulated />}
+      {/* Entry Guidance + Service Robot side-by-side */}
+      <div className={`grid grid-cols-1 gap-3.5 ${showRobot ? 'lg:grid-cols-2' : ''}`}>
+        {sim.accessibility && (
+          <div className="overflow-hidden rounded-[10px] border border-line bg-surface">
+            <AccessibilityComfortCard summary={sim.accessibility} weather={sim.weather} simulated />
+          </div>
+        )}
         {showRobot && <RobotPreview plan={plan} />}
       </div>
 
-      {/* Optional Trend Projection (hidden by default behind Trend toggle) */}
-      {showTrend && (
-        <div className="border-b border-line">
-          <ProjectionChart areas={sim.areas} timestamps={sim.timestamps} />
-        </div>
-      )}
+      {/* Short-term trend projection (always visible in What-If Sandbox) */}
+      <ProjectionChart areas={sim.areas} timestamps={sim.timestamps} />
     </div>
   )
 }

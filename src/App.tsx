@@ -7,9 +7,9 @@ import ApiModeBadge from './components/ui/ApiModeBadge'
 
 type View = 'today' | 'sandbox'
 
-const NAV: Array<{ id: View; label: string; shortLabel: string; Icon: typeof Activity }> = [
-  { id: 'today', label: "Today's Data", shortLabel: 'Today', Icon: Activity },
-  { id: 'sandbox', label: 'What-If Sandbox', shortLabel: 'Sandbox', Icon: SlidersHorizontal },
+const NAV: Array<{ id: View; label: string; Icon: typeof Activity }> = [
+  { id: 'today', label: "Today's Data", Icon: Activity },
+  { id: 'sandbox', label: 'What-If Sandbox', Icon: SlidersHorizontal },
 ]
 
 export default function App() {
@@ -27,80 +27,96 @@ export default function App() {
   const sim = view === 'sandbox'
 
   return (
-    <div className="min-h-screen bg-surface text-ink">
-      <header className="sticky top-0 z-30 border-b border-line bg-surface">
-        <div className="mx-auto flex h-12 max-w-[1680px] items-center gap-4 px-4 sm:px-5">
-          <span className="shrink-0 font-display text-[15px] font-bold tracking-tight text-ink">TORIKOE</span>
+    <div className="min-h-screen bg-canvas text-ink">
+      <header
+        className={`sticky top-0 z-30 border-b transition-colors duration-200 ${
+          sim ? 'border-white/10 bg-[#1B2744] text-white' : 'border-white/10 bg-[#14231F] text-white'
+        }`}
+      >
+        <div className="mx-auto flex h-13 max-w-[1640px] items-center gap-3 px-3 sm:gap-4 sm:px-6">
+          <span className="shrink-0 font-display text-[19px] font-bold tracking-[-0.02em] text-white">
+            Torikoe
+          </span>
 
-          <span className="h-4 w-px bg-line" aria-hidden />
+          <span className="h-4 w-px bg-white/15" aria-hidden />
 
-          <nav className="flex h-full items-stretch gap-1" aria-label="Workspace">
-            {NAV.map(({ id, label, shortLabel, Icon }) => {
+          <nav className="flex items-center gap-1" aria-label="Workspace">
+            {NAV.map(({ id, label, Icon }) => {
               const active = id === view
-              const activeCls =
-                id === 'sandbox'
-                  ? 'border-sim text-sim-ink'
-                  : 'border-forest-600 text-forest-800'
               return (
                 <button
                   key={id}
                   type="button"
                   onClick={() => setView(id)}
                   aria-current={active ? 'page' : undefined}
-                  className={`inline-flex items-center gap-1.5 border-b-2 px-3 text-[12.5px] font-medium transition-colors ${
-                    active ? `${activeCls} font-semibold` : 'border-transparent text-muted hover:text-ink'
+                  aria-label={label}
+                  title={label}
+                  className={`inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-[6px] text-[13px] font-medium transition-colors sm:w-auto sm:px-3 ${
+                    active
+                      ? 'bg-white/14 font-semibold text-white'
+                      : 'text-white/65 hover:bg-white/7 hover:text-white'
                   }`}
                 >
-                  <Icon size={14} strokeWidth={1.75} aria-hidden />
+                  <Icon size={15} strokeWidth={1.8} aria-hidden />
                   <span className="hidden sm:inline">{label}</span>
-                  <span className="sm:hidden">{shortLabel}</span>
                 </button>
               )
             })}
           </nav>
 
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
             {!sim && (
-              <div className="hidden md:flex md:items-center">
-                <ApiModeBadge />
-              </div>
+              <>
+                <div className="flex items-center md:hidden">
+                  <ApiModeBadge onDark compact />
+                </div>
+                <div className="hidden md:flex md:items-center">
+                  <ApiModeBadge onDark />
+                </div>
+              </>
             )}
             <button
               type="button"
               onClick={() => setSources(true)}
-              className="inline-flex h-7 items-center gap-1.5 border border-line bg-surface px-2.5 text-[12px] font-medium text-ink-2 transition-colors hover:border-line-strong hover:bg-canvas hover:text-ink active:translate-y-px"
+              aria-label="Sensor data"
+              title="Sensor data"
+              className="inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-[6px] border border-white/15 bg-white/6 text-[12.5px] font-medium text-white/90 transition-colors hover:bg-white/14 hover:text-white sm:w-auto sm:px-3"
             >
-              <Database size={13} strokeWidth={1.75} className="text-muted" />
-              <span className="hidden sm:inline">Data Sources</span>
-              <span className="sm:hidden">Data</span>
+              <Database size={14} strokeWidth={1.75} className="text-white/80" />
+              <span className="hidden sm:inline">Sensor data</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1680px]">
+      <main className="mx-auto max-w-[1640px] px-3 py-3 sm:px-5 sm:py-4">
         {view === 'today' ? <TodayView reloadKey={reloadKey} /> : <SandboxView reloadKey={reloadKey} />}
       </main>
 
       {sources && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-3 sm:p-6 md:p-10" onClick={() => setSources(false)}>
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/45 p-3 sm:p-6 md:p-10"
+          onClick={() => setSources(false)}
+        >
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Data sources"
-            className="w-full max-w-5xl border border-line-strong bg-surface"
+            aria-label="Sensor data and methodology"
+            className="w-full max-w-5xl overflow-hidden rounded-[10px] border border-line-strong bg-surface"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-line px-5 py-3">
+            <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
               <div className="flex items-center gap-2">
-                <Database size={14} strokeWidth={1.75} className="text-muted" />
-                <h2 className="font-display text-[14.5px] font-semibold tracking-tight">Data Sources & Provenance</h2>
+                <Database size={15} strokeWidth={1.75} className="text-muted" />
+                <h2 className="font-display text-[16px] font-semibold tracking-[-0.01em] text-ink">
+                  Sensor data and methodology
+                </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setSources(false)}
                 aria-label="Close"
-                className="grid h-7 w-7 place-items-center text-muted hover:bg-canvas hover:text-ink"
+                className="grid h-7 w-7 place-items-center rounded-[6px] text-muted hover:bg-canvas hover:text-ink"
               >
                 <X size={15} />
               </button>

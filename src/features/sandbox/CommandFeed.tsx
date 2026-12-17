@@ -29,16 +29,16 @@ export default function CommandFeed({ plan }: { plan: RobotPlan }) {
   }, [lines])
 
   return (
-    <div className="flex h-full flex-col overflow-hidden border border-ink bg-[#121715] text-[#cfd8d3]">
+    <div className="flex h-full flex-col overflow-hidden rounded-[6px] border border-ink/80 bg-[#121D1A] text-[#cfd9d5]">
       <div className="flex items-center gap-2 border-b border-white/10 px-3 py-1.5">
         <Terminal size={12} className="text-forest-300" />
-        <span className="font-mono text-[10.5px] font-medium tracking-wide text-white/85">Control contract · torikoe/robot/v1</span>
-        <span className="hidden font-mono text-[9.5px] text-white/45 sm:inline">MQTT / webhook</span>
+        <span className="text-[11.5px] font-medium text-white/90">Robot dispatch feed</span>
+        <span className="hidden text-[11px] text-white/45 sm:inline">Live JSON</span>
         <button
           type="button"
           onClick={() => navigator.clipboard?.writeText(lines.join('\n'))}
-          className="ml-auto grid h-5 w-5 place-items-center text-white/60 hover:bg-white/10 hover:text-white"
-          aria-label="Copy commands"
+          className="ml-auto grid h-5 w-5 place-items-center rounded-[4px] text-white/60 hover:bg-white/10 hover:text-white"
+          aria-label="Copy dispatch messages"
         >
           <Copy size={11} />
         </button>
@@ -46,7 +46,7 @@ export default function CommandFeed({ plan }: { plan: RobotPlan }) {
       <div ref={box} className="scroll-thin flex-1 space-y-1 overflow-y-auto p-3 font-mono text-[10.5px] leading-relaxed">
         {lines.map((l, i) => {
           const cmd = l.match(/"cmd":"(\w+)"/)?.[1]
-          const c = cmd === 'HOLD' ? 'text-[#e6b75c]' : cmd === 'REROUTE' ? 'text-[#a9b6e6]' : 'text-forest-300'
+          const c = cmd === 'HOLD' ? 'text-[#eab66b]' : cmd === 'REROUTE' ? 'text-[#a5bce8]' : 'text-forest-300'
           return (
             <div key={i} className={i === lines.length - 1 ? 'opacity-100' : 'opacity-55'}>
               <span className="text-white/35">&gt; </span>

@@ -548,11 +548,12 @@ export default function KeskustoriMap({
             </g>
           )
         })}
+          </g>
         </g>
 
-        {/* Robot hold point, destination pin & animated unit */}
+        {/* Robot hold point, destination pin & animated unit (kept outside the clipped corridor group so Chromium <animateMotion> never clips sibling corridors) */}
         {robot && (
-          <g>
+          <g clipPath="url(#square-clip)">
             {/* Hold point H in HUOLTOALUE */}
             <g transform={`translate(${ROBOT.holdPoint[0]} ${ROBOT.holdPoint[1]})`}>
               <rect x="-16" y="-16" width="32" height="32" fill={robot.decision === 'HOLD' ? '#b77911' : '#fff'} stroke="#b77911" strokeWidth="3" />
@@ -600,7 +601,6 @@ export default function KeskustoriMap({
             </g>
           </g>
         )}
-        </g>
 
         {/* Crisp Keskustori square border rendered cleanly on top of clipped interior */}
         <path d={SQUARE_PATH} fill="none" stroke={sim ? '#cdd2e4' : '#ddd7ca'} strokeWidth="3" pointerEvents="none" />
@@ -634,7 +634,7 @@ export default function KeskustoriMap({
             data-pinned={isPinned ? 'true' : 'false'}
             onMouseEnter={() => isPinned && setHover(a.id)}
             onMouseLeave={() => isPinned && setHover(null)}
-            className={`absolute z-20 hidden w-[198px] border bg-white px-2 py-1.5 text-left sm:block ${
+            className={`absolute z-20 hidden w-[202px] rounded-[6px] border bg-white px-2.5 py-2 text-left sm:block ${
               isHoverPreview ? 'pointer-events-none' : ''
             } ${
               active === a.id ? 'border-ink' : a.rising ? (high ? 'border-danger' : 'border-warn') : 'border-line-strong'
@@ -643,8 +643,8 @@ export default function KeskustoriMap({
           >
             <div className="flex items-center justify-between gap-1.5">
               <div className="flex min-w-0 items-center gap-1.5">
-                <span className="h-1.5 w-1.5 shrink-0" style={{ background: a.offline ? '#c5c1b5' : flowColor(level(a, maxRef?.[a.id])) }} />
-                <span className="truncate text-[10.5px] font-semibold leading-none text-ink">{a.name}</span>
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: a.offline ? '#b8c4d0' : flowColor(level(a, maxRef?.[a.id])) }} />
+                <span className="truncate text-[11px] font-semibold leading-none text-ink">{a.name}</span>
               </div>
               {isPinned ? (
                 <button
@@ -654,30 +654,30 @@ export default function KeskustoriMap({
                     toggleBox(a.id)
                   }}
                   aria-label={`Close ${a.name} details`}
-                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center text-faint hover:bg-canvas hover:text-ink"
+                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] text-faint hover:bg-canvas hover:text-ink"
                 >
                   <X size={10} />
                 </button>
               ) : (
-                <span className="shrink-0 font-mono text-[8.5px] uppercase tracking-wider text-faint">Click to pin</span>
+                <span className="shrink-0 text-[9.5px] font-medium text-faint">Click to pin</span>
               )}
             </div>
 
-            <div className="mt-1 flex items-baseline justify-between gap-2 whitespace-nowrap">
+            <div className="mt-1.5 flex items-baseline justify-between gap-2 whitespace-nowrap">
               {a.offline ? (
-                <span className="flex items-center gap-1 font-mono text-[11px] font-semibold text-danger">
+                <span className="flex items-center gap-1 text-[11.5px] font-semibold text-danger">
                   <WifiOff size={10} /> No data
                 </span>
               ) : (
                 <>
                   <div className="flex items-baseline gap-1">
-                    <span className="font-mono text-[13px] font-semibold leading-none tnum text-ink">{fmt(a.latestCount)}</span>
-                    <span className="font-mono text-[9px] text-faint">/15m</span>
-                    <span className={`font-mono text-[10px] font-semibold tnum ${a.rising ? (high ? 'text-danger' : 'text-warn-ink') : 'text-muted'}`}>
+                    <span className="font-display text-[15px] font-bold leading-none tnum text-ink">{fmt(a.latestCount)}</span>
+                    <span className="text-[10px] text-muted">/ 15m</span>
+                    <span className={`text-[10.5px] font-semibold tnum ${a.rising ? (high ? 'text-danger' : 'text-warn-ink') : 'text-muted'}`}>
                       {pct(a.changePercent)}
                     </span>
                   </div>
-                  <span className="font-mono text-[9px] tnum text-faint">
+                  <span className="text-[10px] tnum text-muted">
                     prev {fmt(a.previousCount)}
                   </span>
                 </>
@@ -690,7 +690,7 @@ export default function KeskustoriMap({
                 <span
                   key={c.id}
                   title={c.detail}
-                  className={`inline-flex items-center gap-1 border px-1 py-0.5 font-mono text-[9px] font-medium leading-none ${TONE_CLASS[c.tone]}`}
+                  className={`inline-flex items-center gap-1 rounded-[4px] border px-1.5 py-0.5 text-[9.5px] font-medium leading-none ${TONE_CLASS[c.tone]}`}
                 >
                   <ConditionIcon icon={c.icon} size={9.5} />
                   {c.label}
@@ -703,17 +703,19 @@ export default function KeskustoriMap({
 
       {robot && (
         <div
-          className="absolute z-10 hidden items-center gap-1.5 whitespace-nowrap border border-sim bg-sim px-2.5 py-1 font-mono text-[10px] font-semibold leading-none text-white sm:flex"
+          className="absolute z-10 hidden items-center gap-1.5 whitespace-nowrap rounded-[6px] bg-sim px-2.5 py-1 text-[11px] font-semibold leading-none text-white sm:flex"
           style={{ ...toPct(1572, 422), transform: 'translate(-50%, -100%)' }}
         >
-          <Bot size={11} /> Puhdas-01 · {robot.decision}
+          <Bot size={12} /> Puhdas-01 ({robot.decision.toLowerCase()})
         </div>
       )}
 
       {/* Pin-mode instruction banner */}
       {pinMode && (
-        <div className="pointer-events-none absolute left-1/2 top-2.5 z-20 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap border border-sim bg-sim px-3 py-1 font-mono text-[11px] font-semibold text-white">
-          <Crosshair size={12} /> Click anywhere on Keskustori to pin Puhdas-01 destination
+        <div className="pointer-events-none absolute left-1/2 top-2.5 z-20 flex max-w-[calc(100%-16px)] -translate-x-1/2 items-center gap-1.5 rounded-[6px] bg-sim px-3 py-1.5 text-[11px] font-semibold text-white sm:text-[12px]">
+          <Crosshair size={12} className="shrink-0" />
+          <span className="truncate sm:hidden">Tap map to set destination</span>
+          <span className="hidden whitespace-nowrap sm:inline">Click anywhere on Keskustori to set Puhdas-01 destination</span>
         </div>
       )}
       </div>
@@ -729,19 +731,21 @@ export default function KeskustoriMap({
               key={a.id}
               type="button"
               onClick={() => onFocusArea?.(focusedAreaId === a.id ? null : a.id)}
-              className={`px-3 py-2 text-left ${active === a.id ? 'bg-canvas/70' : ''}`}
+              className={`px-3 py-2.5 text-left ${active === a.id ? 'bg-canvas/70' : ''}`}
             >
               <div className="flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 shrink-0" style={{ background: a.offline ? '#c5c1b5' : flowColor(level(a, maxRef?.[a.id])) }} />
-                <span className="truncate text-[11px] font-medium text-ink-2">{a.name.replace(' Entrance', '')}</span>
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: a.offline ? '#b8c4d0' : flowColor(level(a, maxRef?.[a.id])) }} />
+                <span className="truncate text-[11.5px] font-medium text-ink-2">{a.name.replace(' Entrance', '')}</span>
                 {a.rising && (
-                  <span className={`ml-auto px-1 font-mono text-[8.5px] font-bold text-white ${high ? 'bg-danger' : 'bg-warn'}`}>RISING</span>
+                  <span className={`ml-auto rounded-[4px] px-1.5 py-0.5 text-[9.5px] font-semibold leading-none text-white ${high ? 'bg-danger' : 'bg-warn'}`}>
+                    Rising
+                  </span>
                 )}
               </div>
-              <div className="mt-0.5 flex items-baseline gap-1.5 font-mono">
-                <span className="text-[13px] font-semibold tnum text-ink">{a.offline ? 'Offline' : fmt(a.latestCount)}</span>
+              <div className="mt-1 flex items-baseline gap-1.5">
+                <span className="font-display text-[15px] font-bold tnum text-ink">{a.offline ? 'Offline' : fmt(a.latestCount)}</span>
                 {!a.offline && (
-                  <span className={`text-[10.5px] font-semibold tnum ${a.rising ? (high ? 'text-danger' : 'text-warn-ink') : 'text-muted'}`}>
+                  <span className={`text-[11px] font-semibold tnum ${a.rising ? (high ? 'text-danger' : 'text-warn-ink') : 'text-muted'}`}>
                     {pct(a.changePercent)}
                   </span>
                 )}
@@ -751,7 +755,7 @@ export default function KeskustoriMap({
                   <span
                     key={c.id}
                     title={c.detail}
-                    className={`inline-flex items-center gap-1 border px-1 py-0.5 font-mono text-[8.5px] font-medium leading-none ${TONE_CLASS[c.tone]}`}
+                    className={`inline-flex items-center gap-1 rounded-[4px] border px-1.5 py-0.5 text-[9.5px] font-medium leading-none ${TONE_CLASS[c.tone]}`}
                   >
                     <ConditionIcon icon={c.icon} size={9} />
                     {c.label}
@@ -772,9 +776,9 @@ function rank(a: OperationalAlert) {
 
 export function MapLegend({ sim = false, showRobot = true }: { sim?: boolean; showRobot?: boolean }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[10.5px] text-muted">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] font-medium text-muted">
       <span className="flex items-center gap-1.5">
-        <span className="flex h-2 overflow-hidden">
+        <span className="flex h-2 overflow-hidden rounded-[2px]">
           <span className="w-3 bg-[#86b69d]" />
           <span className="w-3 bg-[#2d7558]" />
           <span className="w-3 bg-warn" />
@@ -783,25 +787,18 @@ export function MapLegend({ sim = false, showRobot = true }: { sim?: boolean; sh
         Flow level
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 border-2 border-warn" /> Rising
+        <span className="h-2.5 w-2.5 rounded-full border-2 border-warn" /> Rising
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 border-2 border-danger" /> Offline
+        <span className="h-2.5 w-2.5 rounded-full border-2 border-danger" /> Offline
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 border border-dashed border-line-strong" /> Not monitored
+        <span className="h-2.5 w-2.5 rounded-full border border-dashed border-line-strong" /> Not monitored
       </span>
-      {sim && (
-        <>
-          <span className="flex items-center gap-1.5">
-            <span className="h-0 w-4 border-t-2 border-dotted border-sim" /> Baseline
-          </span>
-          {showRobot && (
-            <span className="flex items-center gap-1.5">
-              <span className="h-0 w-4 border-t-2 border-dashed border-sim" /> Robot route
-            </span>
-          )}
-        </>
+      {sim && showRobot && (
+        <span className="flex items-center gap-1.5">
+          <span className="h-0 w-4 border-t-2 border-dashed border-sim" /> Robot route
+        </span>
       )}
     </div>
   )

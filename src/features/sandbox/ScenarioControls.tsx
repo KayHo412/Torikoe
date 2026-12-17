@@ -42,12 +42,12 @@ export default function ScenarioControls({
 
   return (
     <div className="divide-y divide-line">
-      <div className="px-4 py-3">
+      <div className="px-4 py-3.5">
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase leading-none tracking-[0.06em] text-muted">
-            <Users size={12} className="text-sim" /> Entrances
+          <h3 className="flex items-center gap-1.5 text-[12.5px] font-semibold leading-none text-ink">
+            <Users size={13} className="text-sim" /> Entrances
           </h3>
-          <span className="font-mono text-[10px] leading-none text-faint">0–300 /15m</span>
+          <span className="text-[11px] font-medium leading-none text-muted tnum">0–300 / 15m</span>
         </div>
         <div className="space-y-3">
           {corridors.map((c) => {
@@ -62,19 +62,19 @@ export default function ScenarioControls({
                 className={`transition-opacity ${isOffline ? 'opacity-60' : ''}`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className={`truncate text-[12px] leading-none ${focused === c.id ? 'font-semibold text-ink' : 'font-medium text-ink-2'}`}>
+                  <span className={`truncate text-[12.5px] leading-none ${focused === c.id ? 'font-semibold text-ink' : 'font-medium text-ink-2'}`}>
                     {c.name.replace(' Entrance', '')}
                   </span>
                   <div className="flex shrink-0 items-center gap-2.5">
-                    <span className={`w-7 text-right font-mono text-[11.5px] font-semibold leading-none tnum ${high ? 'text-warn-ink' : 'text-ink-2'}`}>
+                    <span className={`w-7 text-right text-[12.5px] font-semibold leading-none tnum ${high ? 'text-warn-ink' : 'text-ink'}`}>
                       {isOffline ? '—' : count}
                     </span>
-                    <label className="flex cursor-pointer items-center gap-1 font-mono text-[10px] leading-none text-muted">
+                    <label className="flex cursor-pointer items-center gap-1 text-[11px] leading-none text-muted">
                       <input
                         type="checkbox"
                         checked={isOffline}
                         onChange={(e) => onAreaOverride(c.id, { ...o, targetCount: count || 80, forceOffline: e.target.checked })}
-                        className="h-3 w-3 accent-[#ad322a]"
+                        className="h-3.5 w-3.5 accent-[#b33228]"
                       />
                       Offline
                     </label>
@@ -96,13 +96,13 @@ export default function ScenarioControls({
         </div>
       </div>
 
-      <div className="space-y-3 px-4 py-3">
+      <div className="space-y-3.5 px-4 py-3.5">
         <div>
           <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 text-[12px] font-medium leading-none text-ink-2">
-              <Thermometer size={12} className="text-sim" /> Temperature
+            <span className="flex items-center gap-1.5 text-[12.5px] font-medium leading-none text-ink-2">
+              <Thermometer size={13} className="text-sim" /> Temperature
             </span>
-            <span className="font-mono text-[12px] font-semibold leading-none tnum text-sim-ink">{fmt1(temp)} °C</span>
+            <span className="text-[12.5px] font-semibold leading-none tnum text-sim-ink">{fmt1(temp)} °C</span>
           </div>
           <div className="mt-1 flex h-5 items-center">
             <Range label="Temperature" min={-25} max={5} step={0.5} value={temp} onChange={(v) => onWeather({ ...weatherOverrides, temperatureC: v })} />
@@ -111,10 +111,10 @@ export default function ScenarioControls({
 
         <div>
           <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 text-[12px] font-medium leading-none text-ink-2">
-              <Wind size={12} className="text-sim" /> Wind speed
+            <span className="flex items-center gap-1.5 text-[12.5px] font-medium leading-none text-ink-2">
+              <Wind size={13} className="text-sim" /> Wind speed
             </span>
-            <span className="font-mono text-[12px] font-semibold leading-none tnum text-sim-ink">{fmt1(wind)} m/s</span>
+            <span className="text-[12.5px] font-semibold leading-none tnum text-sim-ink">{fmt1(wind)} m/s</span>
           </div>
           <div className="mt-1 flex h-5 items-center">
             <Range label="Wind speed" min={0} max={15} step={0.5} value={wind} onChange={(v) => onWeather({ ...weatherOverrides, windSpeedMs: v })} />
@@ -126,9 +126,9 @@ export default function ScenarioControls({
         <button
           type="button"
           onClick={onReset}
-          className="flex h-7 w-full items-center justify-center gap-1.5 border border-line-strong bg-surface text-[12px] font-medium text-ink-2 transition-colors hover:bg-canvas hover:text-ink active:translate-y-px"
+          className="flex h-8 w-full items-center justify-center gap-1.5 rounded-[6px] border border-line-strong bg-surface text-[12.5px] font-medium text-ink-2 transition-colors hover:bg-canvas hover:text-ink"
         >
-          <RotateCcw size={12} /> Reset to calm
+          <RotateCcw size={13} /> Reset to calm
         </button>
       </div>
     </div>
